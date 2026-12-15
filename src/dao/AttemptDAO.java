@@ -1,5 +1,8 @@
 package dao;
 
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 
 import model.Attempt;
@@ -37,4 +40,28 @@ public class AttemptDAO implements BaseDAO<Attempt> {
                 idMahasiswa, idQuiz);
         return list.isEmpty() ? null : list.get(0);
     }
+
+     @Override
+    public boolean insert(Attempt a) {
+        String sql = "INSERT INTO attempts (id_mahasiswa, id_quiz, waktu_mulai, batas_waktu, status) "
+                + "VALUES (?, ?, ?, ?, ?)";
+        try (PreparedStatement ps = conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, a.getMahasiswa().getIdUser());
+            ps.setInt(2, a.getQuiz().getIdQuiz());
+            ps.setTimestamp(3, BaseDAO.toTimestamp(a.getWaktuMulai()));
+            ps.setTimestamp(4, BaseDAO.toTimestamp(a.getBatasWaktu()));
+            ps.setString(5, a.getStatus().name());
+            ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) {
+                    a.setIdAttempt(rs.getInt(1));
+                }
+            }
+            return true;
+        } catch (SQLException e) {
+            throw wrap("memulai ujian", e);
+        }
+    }
+
+
 }
