@@ -38,18 +38,98 @@ public class QuestionDAO implements BaseDAO<Question> {
 
     @Override
     public boolean insert(Question question) {
-        return true;
+        return DatabaseConnection.getInstance().transaction(c -> {
+            int urutan;
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT COALESCE(MAX(urutan), 0) + 1 FROM questions WHERE id_quiz = ?")) {
+                ps.setInt(1, question.getIdQuiz());
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    urutan = rs.getInt(1);
+                }
+            }
+            question.setUrutan(urutan);
+            String sql = "INSERT INTO questions (id_quiz, pertanyaan, tipe_soal, bobot, urutan, acak_opsi) "
+                    + "VALUES (?, ?, ?, ?, ?, ?)";
+            try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setInt(1, question.getIdQuiz());
+                ps.setString(2, question.getPertanyaan());
+                ps.setString(3, question.getTipe().name());
+                ps.setInt(4, question.getBobot());
+                ps.setInt(5, urutan);
+                ps.setBoolean(6, isAcak(question));
+                ps.executeUpdate();
+                try (ResultSet rs = ps.getGeneratedKeys()) {
+                    rs.next();
+                    question.setIdQuestion(rs.getInt(1));
+                }
+            }
+            insertOptions(c, question);
+            return true;
+        });
     }
 
     @Override
     public boolean update(Question question) {
-        return;
+        return DatabaseConnection.getInstance().transaction(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE questions SET pertanyaan = ?, bobot = ?, acak_opsi = ? WHERE id_question = ?")) {
+                ps.setString(1, question.getPertanyaan());
+                ps.setInt(2, question.getBobot());
+                ps.setBoolean(3, isAcak(question));
+                ps.setInt(4, question.getIdQuestion());
+                ps.executeUpdate();
+            }
+            replaceOptions(c, question);
+            return true;
+        });
     }
 
     /** Pilihan jawaban ikut terhapus (ON DELETE CASCADE). */
     @Override
     public boolean delete(int id) {
-        return;
+        try (PreparedStatement ps = conn().prepareStatement("DELETE FROM questions WHERE id_question = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("menghapus soal", e);
+        }
     }
 
+    /** Mengganti seluruh pilihan jawaban sebuah soal. */
+    public boolean saveOptions(Question question) {
+        return DatabaseConnection.getInstance().transaction(c -> {
+            replaceOptions(c, question);
+            return true;
+        });
+    }
+
+    private void replaceOptions(Connection c, Question question) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("DELETE FROM question_options WHERE id_question = ?")) {
+            ps.setInt(1, question.getIdQuestion());
+            ps.executeUpdate();
+        }
+        insertOptions(c, question);
+    }
+
+    private void insertOptions(Connection c, Question question) throws SQLException {
+        String sql = "INSERT INTO question_options (id_question, teks_pilihan, is_correct) VALUES (?, ?, ?)";
+        try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            for (QuestionOption o : question.getOptions()) {
+                ps.setInt(1, question.getIdQuestion());
+                ps.setString(2, o.getTeksPilihan());
+                ps.setBoolean(3, o.isCorrect());
+                ps.executeUpdate();
+                try (ResultSet rs = ps.getGeneratedKeys()) {
+                    if (rs.next()) {
+                        o.setIdOption(rs.getInt(1));
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean isAcak(Question q) {
+        return q instanceof PilihanGanda pg && pg.isAcakOpsi();
+    }
 }
