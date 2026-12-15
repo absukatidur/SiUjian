@@ -8,7 +8,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import model.Dosen;
-import model.Question;
 import model.Quiz;
 import model.StatusQuiz;
 
@@ -45,63 +44,96 @@ public class QuizDAO implements BaseDAO<Quiz> {
     }
 
     @Override
-    public boolean insert(Question question) {
-        return DatabaseConnection.getInstance().transaction(c -> {
-            int urutan;
-            try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT COALESCE(MAX(urutan), 0) + 1 FROM questions WHERE id_quiz = ?")) {
-                ps.setInt(1, question.getIdQuiz());
-                try (ResultSet rs = ps.executeQuery()) {
-                    rs.next();
-                    urutan = rs.getInt(1);
+    public boolean insert(Quiz quiz) {
+        String sql = "INSERT INTO quizzes (id_dosen, judul, deskripsi, durasi_menit, waktu_buka, waktu_tutup, status) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement ps = conn().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, quiz.getDosen().getIdUser());
+            fill(ps, quiz, 2);
+            ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) {
+                    quiz.setIdQuiz(rs.getInt(1));
                 }
             }
-            question.setUrutan(urutan);
-            String sql = "INSERT INTO questions (id_quiz, pertanyaan, tipe_soal, bobot, urutan, acak_opsi) "
-                    + "VALUES (?, ?, ?, ?, ?, ?)";
-            try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                ps.setInt(1, question.getIdQuiz());
-                ps.setString(2, question.getPertanyaan());
-                ps.setString(3, question.getTipe().name());
-                ps.setInt(4, question.getBobot());
-                ps.setInt(5, urutan);
-                ps.setBoolean(6, isAcak(question));
-                ps.executeUpdate();
-                try (ResultSet rs = ps.getGeneratedKeys()) {
-                    rs.next();
-                    question.setIdQuestion(rs.getInt(1));
-                }
-            }
-            insertOptions(c, question);
             return true;
-        });
-    }
-
-    @Override
-    public boolean update(Question question) {
-        return DatabaseConnection.getInstance().transaction(c -> {
-            try (PreparedStatement ps = c.prepareStatement(
-                    "UPDATE questions SET pertanyaan = ?, bobot = ?, acak_opsi = ? WHERE id_question = ?")) {
-                ps.setString(1, question.getPertanyaan());
-                ps.setInt(2, question.getBobot());
-                ps.setBoolean(3, isAcak(question));
-                ps.setInt(4, question.getIdQuestion());
-                ps.executeUpdate();
-            }
-            replaceOptions(c, question);
-            return true;
-        });
-    }
-
-    /** Pilihan jawaban ikut terhapus (ON DELETE CASCADE). */
-    @Override
-    public boolean delete(int id) {
-        try (PreparedStatement ps = conn().prepareStatement("DELETE FROM questions WHERE id_question = ?")) {
-            ps.setInt(1, id);
-            return ps.executeUpdate() > 0;
         } catch (SQLException e) {
-            throw wrap("menghapus soal", e);
+            throw wrap("menyimpan ujian", e);
         }
     }
 
+    @Override
+    public boolean update(Quiz quiz) {
+        String sql = "UPDATE quizzes SET judul = ?, deskripsi = ?, durasi_menit = ?, waktu_buka = ?, "
+                + "waktu_tutup = ?, status = ? WHERE id_quiz = ?";
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            fill(ps, quiz, 1);
+            ps.setInt(7, quiz.getIdQuiz());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("mengubah ujian", e);
+        }
+    }
+
+    @Override
+    public boolean delete(int id) {
+        try (PreparedStatement ps = conn().prepareStatement("DELETE FROM quizzes WHERE id_quiz = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("menghapus ujian", e);
+        }
+    }
+
+    public boolean updateStatus(int idQuiz, StatusQuiz status) {
+        try (PreparedStatement ps = conn().prepareStatement(
+                "UPDATE quizzes SET status = ? WHERE id_quiz = ?")) {
+            ps.setString(1, status.name());
+            ps.setInt(2, idQuiz);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("mengubah status ujian", e);
+        }
+    }
+
+    private void fill(PreparedStatement ps, Quiz q, int start) throws SQLException {
+        ps.setString(start, q.getJudul());
+        ps.setString(start + 1, q.getDeskripsi());
+        ps.setInt(start + 2, q.getDurasiMenit());
+        ps.setTimestamp(start + 3, BaseDAO.toTimestamp(q.getWaktuBuka()));
+        ps.setTimestamp(start + 4, BaseDAO.toTimestamp(q.getWaktuTutup()));
+        ps.setString(start + 5, q.getStatus().name());
+    }
+
+    private List<Quiz> findMany(String sql, Object... params) {
+        List<Quiz> list = new ArrayList<>();
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            throw wrap("membaca data ujian", e);
+        }
+        return list;
+    }
+
+    private Quiz mapRow(ResultSet rs) throws SQLException {
+        Quiz q = new Quiz();
+        q.setIdQuiz(rs.getInt("id_quiz"));
+        q.setJudul(rs.getString("judul"));
+        q.setDeskripsi(rs.getString("deskripsi"));
+        q.setDurasiMenit(rs.getInt("durasi_menit"));
+        q.setWaktuBuka(BaseDAO.toLocal(rs.getTimestamp("waktu_buka")));
+        q.setWaktuTutup(BaseDAO.toLocal(rs.getTimestamp("waktu_tutup")));
+        q.setStatus(StatusQuiz.valueOf(rs.getString("status")));
+        q.setJumlahSoal(rs.getInt("jumlah_soal"));
+        q.setDosen(new Dosen(rs.getInt("id_dosen"), rs.getString("nama_dosen"),
+                rs.getString("username_dosen"), rs.getString("nip")));
+        return q;
+    }
 }
