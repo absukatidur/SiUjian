@@ -63,5 +63,23 @@ public class AttemptDAO implements BaseDAO<Attempt> {
         }
     }
 
+     @Override
+    public boolean update(Attempt a) {
+        String sql = "UPDATE attempts SET waktu_selesai = ?, nilai = ?, status = ? WHERE id_attempt = ?";
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            ps.setTimestamp(1, BaseDAO.toTimestamp(a.getWaktuSelesai()));
+            if (a.getNilai() == null) {
+                ps.setNull(2, Types.DECIMAL);
+            } else {
+                ps.setDouble(2, a.getNilai());
+            }
+            ps.setString(3, a.getStatus().name());
+            ps.setInt(4, a.getIdAttempt());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("menyimpan hasil ujian", e);
+        }
+    }
+
 
 }
