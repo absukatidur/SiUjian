@@ -32,3 +32,12 @@ public class UserDAO implements BaseDAO<User> {
     public User findByUsername(String username) {
         return findOne(SELECT_BASE + "WHERE u.username = ?", username);
     }
+
+    @Override
+    public List<User> findAll() {
+        return findMany(SELECT_BASE + "ORDER BY u.nama");
+    }
+
+    public List<User> findByRole(Role role) {
+        return findMany(SELECT_BASE + "WHERE u.role = ? ORDER BY u.nama", role.name());
+    }
