@@ -3,9 +3,14 @@ package dao;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
 import model.Attempt;
+import model.Mahasiswa;
+import model.Quiz;
+import model.StatusAttempt;
+import model.StatusQuiz;
 
 public class AttemptDAO implements BaseDAO<Attempt> {
 
@@ -81,5 +86,50 @@ public class AttemptDAO implements BaseDAO<Attempt> {
         }
     }
 
+     @Override
+    public boolean delete(int id) {
+        try (PreparedStatement ps = conn().prepareStatement("DELETE FROM attempts WHERE id_attempt = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("menghapus attempt", e);
+        }
+    }
 
+    private List<Attempt> findMany(String sql, Object... params) {
+        List<Attempt> list = new ArrayList<>();
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            throw wrap("membaca data pengerjaan ujian", e);
+        }
+        return list;
+    }
+
+    private Attempt mapRow(ResultSet rs) throws SQLException {
+        Attempt a = new Attempt();
+        a.setIdAttempt(rs.getInt("id_attempt"));
+        a.setMahasiswa(new Mahasiswa(rs.getInt("id_mahasiswa"), rs.getString("nama"),
+                rs.getString("username"), rs.getString("nim")));
+        Quiz q = new Quiz();
+        q.setIdQuiz(rs.getInt("id_quiz"));
+        q.setJudul(rs.getString("judul"));
+        q.setDurasiMenit(rs.getInt("durasi_menit"));
+        q.setStatus(StatusQuiz.valueOf(rs.getString("status_quiz")));
+        a.setQuiz(q);
+        a.setWaktuMulai(BaseDAO.toLocal(rs.getTimestamp("waktu_mulai")));
+        a.setBatasWaktu(BaseDAO.toLocal(rs.getTimestamp("batas_waktu")));
+        a.setWaktuSelesai(BaseDAO.toLocal(rs.getTimestamp("waktu_selesai")));
+        double nilai = rs.getDouble("nilai");
+        a.setNilai(rs.wasNull() ? null : nilai);
+        a.setStatus(StatusAttempt.valueOf(rs.getString("status")));
+        return a;
+    }
 }
