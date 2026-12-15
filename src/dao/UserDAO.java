@@ -23,3 +23,12 @@ public class UserDAO implements BaseDAO<User> {
             + "FROM users u "
             + "LEFT JOIN mahasiswa m ON m.id_user = u.id_user "
             + "LEFT JOIN dosen d ON d.id_user = u.id_user ";
+
+    @Override
+    public User findById(int id) {
+        return findOne(SELECT_BASE + "WHERE u.id_user = ?", id);
+    }
+
+    public User findByUsername(String username) {
+        return findOne(SELECT_BASE + "WHERE u.username = ?", username);
+    }
