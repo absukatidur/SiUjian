@@ -1,5 +1,8 @@
 package dao;
 
+import java.util.List;
+
+import model.Attempt;
 
 public class AttemptDAO implements BaseDAO<Attempt> {
 
@@ -9,4 +12,23 @@ public class AttemptDAO implements BaseDAO<Attempt> {
             + "JOIN mahasiswa m ON m.id_user = a.id_mahasiswa "
             + "JOIN users u ON u.id_user = a.id_mahasiswa "
             + "JOIN quizzes q ON q.id_quiz = a.id_quiz ";
+
+     @Override
+    public Attempt findById(int id) {
+        List<Attempt> list = findMany(SELECT_BASE + "WHERE a.id_attempt = ?", id);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    @Override
+    public List<Attempt> findAll() {
+        return findMany(SELECT_BASE + "ORDER BY a.waktu_mulai DESC");
+    }
+
+    public List<Attempt> findByMahasiswa(int idMahasiswa) {
+        return findMany(SELECT_BASE + "WHERE a.id_mahasiswa = ? ORDER BY a.waktu_mulai DESC", idMahasiswa);
+    }
+
+    public List<Attempt> findByQuiz(int idQuiz) {
+        return findMany(SELECT_BASE + "WHERE a.id_quiz = ? ORDER BY m.nim", idQuiz);
+    }
 }
