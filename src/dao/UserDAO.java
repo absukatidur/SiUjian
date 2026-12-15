@@ -41,3 +41,34 @@ public class UserDAO implements BaseDAO<User> {
     public List<User> findByRole(Role role) {
         return findMany(SELECT_BASE + "WHERE u.role = ? ORDER BY u.nama", role.name());
     }
+
+    @Override
+    public boolean insert(User user) {
+        return DatabaseConnection.getInstance().transaction(c -> {
+            String sql = "INSERT INTO users (nama, username, password_hash, role) VALUES (?, ?, ?, ?)";
+            try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, user.getNama());
+                ps.setString(2, user.getUsername());
+                ps.setString(3, user.getPasswordHash());
+                ps.setString(4, user.getRole().name());
+                ps.executeUpdate();
+                try (ResultSet rs = ps.getGeneratedKeys()) {
+                    rs.next();
+                    user.setIdUser(rs.getInt(1));
+                }
+            }
+            String sqlSub = switch (user.getRole()) {
+                case MAHASISWA -> "INSERT INTO mahasiswa (id_user, nim) VALUES (?, ?)";
+                case DOSEN -> "INSERT INTO dosen (id_user, nip) VALUES (?, ?)";
+                case ADMIN -> "INSERT INTO admin (id_user) VALUES (?)";
+            };
+            try (PreparedStatement ps = c.prepareStatement(sqlSub)) {
+                ps.setInt(1, user.getIdUser());
+                if (user.getRole() != Role.ADMIN) {
+                    ps.setString(2, user.getNomorInduk());
+                }
+                ps.executeUpdate();
+            }
+            return true;
+        });
+    }
