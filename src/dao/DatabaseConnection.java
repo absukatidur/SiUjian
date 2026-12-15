@@ -43,4 +43,64 @@ public final class DatabaseConnection {
         username = p.getProperty("db.username", DEFAULT_USERNAME);
         password = p.getProperty("db.password", DEFAULT_PASSWORD);
     }
+
+    public static synchronized DatabaseConnection getInstance() {
+        if (instance == null) {
+            instance = new DatabaseConnection();
+        }
+        return instance;
+    }
+
+    public synchronized Connection getConnection() {
+        try {
+            if (connection == null || connection.isClosed() || !connection.isValid(2)) {
+                connection = DriverManager.getConnection(url, username, password);
+            }
+            return connection;
+        } catch (SQLException e) {
+            throw new DataAccessException("Tidak dapat terhubung ke database (" + url + "). "
+                    + "Pastikan MySQL berjalan dan konfigurasi db.properties benar.", e);
+        }
+    }
+
+    public synchronized void closeConnection() {
+        if (connection != null) {
+            try {
+                connection.close();
+            } catch (SQLException ignored) {
+                // koneksi sudah tidak dipakai
+            }
+            connection = null;
+        }
+    }
+
+    /** Bagian kode yang dijalankan di dalam transaksi. */
+    @FunctionalInterface
+    public interface SqlWork<R> {
+        R run(Connection conn) throws SQLException;
+    }
+
+    /** Menjalankan beberapa query sebagai satu transaksi (commit / rollback). */
+    public synchronized <R> R transaction(SqlWork<R> work) {
+        Connection conn = getConnection();
+        try {
+            conn.setAutoCommit(false);
+            R hasil = work.run(conn);
+            conn.commit();
+            return hasil;
+        } catch (SQLException e) {
+            try {
+                conn.rollback();
+            } catch (SQLException ignored) {
+                // abaikan, error utama tetap dilempar
+            }
+            throw new DataAccessException("Transaksi database gagal: " + e.getMessage(), e);
+        } finally {
+            try {
+                conn.setAutoCommit(true);
+            } catch (SQLException ignored) {
+                // abaikan
+            }
+        }
+    }
 }
