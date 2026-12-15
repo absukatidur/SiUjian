@@ -14,16 +14,21 @@ import model.Question;
 import model.QuestionOption;
 import model.TipeSoal;
 
+/**
+ * Pemetaan spesialisasi "single table":
+ * PilihanGanda dan BenarSalah disimpan di tabel questions, dibedakan kolom tipe_soal.
+ */
 public class QuestionDAO implements BaseDAO<Question> {
 
     @Override
     public Question findById(int id) {
-        return;
+        List<Question> list = load("WHERE q.id_question = ?", id);
+        return list.isEmpty() ? null : list.get(0);
     }
 
     @Override
     public List<Question> findAll() {
-        return ;
+        return load("");
     }
 
     /** Soal beserta pilihan jawabannya, urut sesuai kolom urutan. */
@@ -33,16 +38,18 @@ public class QuestionDAO implements BaseDAO<Question> {
 
     @Override
     public boolean insert(Question question) {
-       return true;
-    }
-
-    @Override
-    public boolean update(Question question) {
         return true;
     }
 
     @Override
-    public boolean delete(int id) {
-        return true
+    public boolean update(Question question) {
+        return;
     }
+
+    /** Pilihan jawaban ikut terhapus (ON DELETE CASCADE). */
+    @Override
+    public boolean delete(int id) {
+        return;
+    }
+
 }
