@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import model.Dosen;
+import model.Question;
 import model.Quiz;
 import model.StatusQuiz;
 
@@ -44,18 +45,63 @@ public class QuizDAO implements BaseDAO<Quiz> {
     }
 
     @Override
-    public boolean insert(Quiz quiz) {
-        
+    public boolean insert(Question question) {
+        return DatabaseConnection.getInstance().transaction(c -> {
+            int urutan;
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT COALESCE(MAX(urutan), 0) + 1 FROM questions WHERE id_quiz = ?")) {
+                ps.setInt(1, question.getIdQuiz());
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    urutan = rs.getInt(1);
+                }
+            }
+            question.setUrutan(urutan);
+            String sql = "INSERT INTO questions (id_quiz, pertanyaan, tipe_soal, bobot, urutan, acak_opsi) "
+                    + "VALUES (?, ?, ?, ?, ?, ?)";
+            try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setInt(1, question.getIdQuiz());
+                ps.setString(2, question.getPertanyaan());
+                ps.setString(3, question.getTipe().name());
+                ps.setInt(4, question.getBobot());
+                ps.setInt(5, urutan);
+                ps.setBoolean(6, isAcak(question));
+                ps.executeUpdate();
+                try (ResultSet rs = ps.getGeneratedKeys()) {
+                    rs.next();
+                    question.setIdQuestion(rs.getInt(1));
+                }
+            }
+            insertOptions(c, question);
+            return true;
+        });
     }
 
     @Override
-    public boolean update(Quiz quiz) {
-       
+    public boolean update(Question question) {
+        return DatabaseConnection.getInstance().transaction(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE questions SET pertanyaan = ?, bobot = ?, acak_opsi = ? WHERE id_question = ?")) {
+                ps.setString(1, question.getPertanyaan());
+                ps.setInt(2, question.getBobot());
+                ps.setBoolean(3, isAcak(question));
+                ps.setInt(4, question.getIdQuestion());
+                ps.executeUpdate();
+            }
+            replaceOptions(c, question);
+            return true;
+        });
     }
 
+    /** Pilihan jawaban ikut terhapus (ON DELETE CASCADE). */
     @Override
     public boolean delete(int id) {
-        
+        try (PreparedStatement ps = conn().prepareStatement("DELETE FROM questions WHERE id_question = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("menghapus soal", e);
+        }
     }
 
 }
