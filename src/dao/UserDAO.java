@@ -72,3 +72,51 @@ public class UserDAO implements BaseDAO<User> {
             return true;
         });
     }
+
+    @Override
+    public boolean update(User user) {
+        return DatabaseConnection.getInstance().transaction(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE users SET nama = ?, username = ? WHERE id_user = ?")) {
+                ps.setString(1, user.getNama());
+                ps.setString(2, user.getUsername());
+                ps.setInt(3, user.getIdUser());
+                ps.executeUpdate();
+            }
+            String sqlSub = switch (user.getRole()) {
+                case MAHASISWA -> "UPDATE mahasiswa SET nim = ? WHERE id_user = ?";
+                case DOSEN -> "UPDATE dosen SET nip = ? WHERE id_user = ?";
+                case ADMIN -> null;
+            };
+            if (sqlSub != null) {
+                try (PreparedStatement ps = c.prepareStatement(sqlSub)) {
+                    ps.setString(1, user.getNomorInduk());
+                    ps.setInt(2, user.getIdUser());
+                    ps.executeUpdate();
+                }
+            }
+            return true;
+        });
+    }
+
+    /** Baris di tabel subclass ikut terhapus (ON DELETE CASCADE). */
+    @Override
+    public boolean delete(int id) {
+        try (PreparedStatement ps = conn().prepareStatement("DELETE FROM users WHERE id_user = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("menghapus akun", e);
+        }
+    }
+
+    public boolean updatePassword(int idUser, String hash) {
+        try (PreparedStatement ps = conn().prepareStatement(
+                "UPDATE users SET password_hash = ? WHERE id_user = ?")) {
+            ps.setString(1, hash);
+            ps.setInt(2, idUser);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap("mengubah password", e);
+        }
+    }
