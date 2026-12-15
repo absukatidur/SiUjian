@@ -120,3 +120,34 @@ public class UserDAO implements BaseDAO<User> {
             throw wrap("mengubah password", e);
         }
     }
+
+    private List<User> findMany(String sql, Object... params) {
+        List<User> list = new ArrayList<>();
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            throw wrap("membaca data akun", e);
+        }
+        return list;
+    }
+
+    private User mapRow(ResultSet rs) throws SQLException {
+        int id = rs.getInt("id_user");
+        String nama = rs.getString("nama");
+        String username = rs.getString("username");
+        User user = switch (Role.valueOf(rs.getString("role"))) {
+            case MAHASISWA -> new Mahasiswa(id, nama, username, rs.getString("nim"));
+            case DOSEN -> new Dosen(id, nama, username, rs.getString("nip"));
+            case ADMIN -> new Admin(id, nama, username);
+        };
+        user.setPasswordHash(rs.getString("password_hash"));
+        return user;
+    }
+}
