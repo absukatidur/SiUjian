@@ -31,4 +31,10 @@ public class AttemptDAO implements BaseDAO<Attempt> {
     public List<Attempt> findByQuiz(int idQuiz) {
         return findMany(SELECT_BASE + "WHERE a.id_quiz = ? ORDER BY m.nim", idQuiz);
     }
+
+    public Attempt findByUserAndQuiz(int idMahasiswa, int idQuiz) {
+        List<Attempt> list = findMany(SELECT_BASE + "WHERE a.id_mahasiswa = ? AND a.id_quiz = ?",
+                idMahasiswa, idQuiz);
+        return list.isEmpty() ? null : list.get(0);
+    }
 }
