@@ -132,4 +132,51 @@ public class QuestionDAO implements BaseDAO<Question> {
     private boolean isAcak(Question q) {
         return q instanceof PilihanGanda pg && pg.isAcakOpsi();
     }
+
+    private List<Question> load(String where, Object... params) {
+        Map<Integer, Question> map = new LinkedHashMap<>();
+        String sqlSoal = "SELECT q.* FROM questions q " + where + " ORDER BY q.id_quiz, q.urutan, q.id_question";
+        String sqlOpsi = "SELECT o.* FROM question_options o JOIN questions q ON q.id_question = o.id_question "
+                + where + " ORDER BY o.id_option";
+        try {
+            try (PreparedStatement ps = conn().prepareStatement(sqlSoal)) {
+                bind(ps, params);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Question q = Question.create(TipeSoal.valueOf(rs.getString("tipe_soal")));
+                        q.setIdQuestion(rs.getInt("id_question"));
+                        q.setIdQuiz(rs.getInt("id_quiz"));
+                        q.setPertanyaan(rs.getString("pertanyaan"));
+                        q.setBobot(rs.getInt("bobot"));
+                        q.setUrutan(rs.getInt("urutan"));
+                        if (q instanceof PilihanGanda pg) {
+                            pg.setAcakOpsi(rs.getBoolean("acak_opsi"));
+                        }
+                        map.put(q.getIdQuestion(), q);
+                    }
+                }
+            }
+            try (PreparedStatement ps = conn().prepareStatement(sqlOpsi)) {
+                bind(ps, params);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Question q = map.get(rs.getInt("id_question"));
+                        if (q != null) {
+                            q.addOption(new QuestionOption(rs.getInt("id_option"),
+                                    rs.getString("teks_pilihan"), rs.getBoolean("is_correct")));
+                        }
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw wrap("membaca data soal", e);
+        }
+        return new ArrayList<>(map.values());
+    }
+
+    private void bind(PreparedStatement ps, Object[] params) throws SQLException {
+        for (int i = 0; i < params.length; i++) {
+            ps.setObject(i + 1, params[i]);
+        }
+    }
 }
