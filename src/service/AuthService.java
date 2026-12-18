@@ -30,3 +30,15 @@ public class AuthService {
     public User getCurrentUser() {
         return currentUser;
     }
+
+    public void ubahPassword(User user, String passwordLama, String passwordBaru) throws ValidasiException {
+        User dariDb = userDAO.findById(user.getIdUser());
+        if (dariDb == null || !PasswordUtil.verify(passwordLama, dariDb.getPasswordHash())) {
+            throw new ValidasiException("Password lama salah.");
+        }
+        UserService.validasiPassword(passwordBaru);
+        String hash = PasswordUtil.hash(passwordBaru);
+        userDAO.updatePassword(user.getIdUser(), hash);
+        user.setPasswordHash(hash);
+    }
+}
