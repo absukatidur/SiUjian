@@ -56,12 +56,29 @@ public class QuizService {
         }
     }
 
+    
     public void hapusQuiz(Quiz quiz) throws ValidasiException {
         if (quiz.getStatus() != StatusQuiz.DRAFT) {
             throw new ValidasiException("Hanya ujian berstatus DRAFT yang bisa dihapus. "
                     + "Ujian yang sudah dipublikasikan cukup ditutup.");
         }
         quizDAO.delete(quiz.getIdQuiz());
+    }
+
+    public void simpanSoal(Quiz quiz, Question question) throws ValidasiException {
+        pastikanDraft(quiz);
+        question.validasiOpsi();
+        question.setIdQuiz(quiz.getIdQuiz());
+        if (question.getIdQuestion() == 0) {
+            questionDAO.insert(question);
+        } else {
+            questionDAO.update(question);
+        }
+    }
+
+    public void hapusSoal(Quiz quiz, Question question) throws ValidasiException {
+        pastikanDraft(quiz);
+        questionDAO.delete(question.getIdQuestion());
     }
 
     public void publikasikan(Quiz quiz) throws ValidasiException {
@@ -82,5 +99,12 @@ public class QuizService {
         }
         quizDAO.updateStatus(quiz.getIdQuiz(), StatusQuiz.CLOSED);
         quiz.setStatus(StatusQuiz.CLOSED);
+    }
+
+    private void pastikanDraft(Quiz quiz) throws ValidasiException {
+        Quiz terbaru = quizDAO.findById(quiz.getIdQuiz());
+        if (terbaru == null || terbaru.getStatus() != StatusQuiz.DRAFT) {
+            throw new ValidasiException("Soal hanya bisa diubah saat ujian masih berstatus DRAFT.");
+        }
     }
 }
