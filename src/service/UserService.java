@@ -56,3 +56,35 @@ public class UserService {
         userDAO.updatePassword(user.getIdUser(), PasswordUtil.hash(baru));
         return baru;
     }
+
+    static void validasiPassword(String password) throws ValidasiException {
+        if (password == null || password.length() < MIN_PANJANG_PASSWORD) {
+            throw new ValidasiException("Password minimal " + MIN_PANJANG_PASSWORD + " karakter.");
+        }
+    }
+
+    private void validasiAkun(User user) throws ValidasiException {
+        if (user.getNama() == null || user.getNama().isBlank()) {
+            throw new ValidasiException("Nama wajib diisi.");
+        }
+        String username = user.getUsername();
+        if (username == null || !username.matches("[A-Za-z0-9._]{3,50}")) {
+            throw new ValidasiException("Username 3-50 karakter, hanya huruf, angka, titik, dan garis bawah.");
+        }
+        if (user.getRole() != Role.ADMIN
+                && (user.getNomorInduk() == null || user.getNomorInduk().isBlank())) {
+            throw new ValidasiException((user.getRole() == Role.MAHASISWA ? "NIM" : "NIP") + " wajib diisi.");
+        }
+        User lain = userDAO.findByUsername(username);
+        if (lain != null && lain.getIdUser() != user.getIdUser()) {
+            throw new ValidasiException("Username \"" + username + "\" sudah dipakai.");
+        }
+    }
+
+    private ValidasiException terjemahkan(DataAccessException e) {
+        if (e.isConstraintViolation()) {
+            return new ValidasiException("Username atau NIM/NIP sudah terdaftar.");
+        }
+        throw e;
+    }
+}
