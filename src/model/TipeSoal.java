@@ -1,7 +1,7 @@
 package model;
 
 public enum TipeSoal {
-     PILIHAN_GANDA("Pilihan Ganda"),
+    PILIHAN_GANDA("Pilihan Ganda"),
     BENAR_SALAH("Benar / Salah");
 
     private final String label;
