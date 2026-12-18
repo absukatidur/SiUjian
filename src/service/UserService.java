@@ -18,3 +18,23 @@ public class UserService {
     public List<User> getAkunByRole(Role role) {
         return userDAO.findByRole(role);
     }
+
+    public void tambahAkun(User user, String password) throws ValidasiException {
+        validasiAkun(user);
+        validasiPassword(password);
+        user.setPasswordHash(PasswordUtil.hash(password));
+        try {
+            userDAO.insert(user);
+        } catch (DataAccessException e) {
+            throw terjemahkan(e);
+        }
+    }
+
+    public void ubahAkun(User user) throws ValidasiException {
+        validasiAkun(user);
+        try {
+            userDAO.update(user);
+        } catch (DataAccessException e) {
+            throw terjemahkan(e);
+        }
+    }
