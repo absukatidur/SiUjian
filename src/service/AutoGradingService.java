@@ -10,6 +10,19 @@ public class AutoGradingService implements Grading {
     Soal yg ga dijawab = salah*/
     @Override
     public double grade(Attempt attempt) {
-        return 0;
+        int totalBobot = 0;
+        int bobotBenar = 0;
+        for (Question q : attempt.getQuiz().getQuestions()) {
+            totalBobot += q.getBobot();
+            Answer a = attempt.getAnswer(q);
+            if (q.checkAnswer(a)) {
+                bobotBenar += q.getBobot();
+            }
+        }
+        if (totalBobot == 0) {
+            return 0;
+        }
+        double nilai = bobotBenar * 100.0 / totalBobot;
+        return Math.round(nilai * 100.0) / 100.0;
     }
 }
