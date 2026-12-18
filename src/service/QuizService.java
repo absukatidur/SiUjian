@@ -55,4 +55,32 @@ public class QuizService {
             quizDAO.update(quiz);
         }
     }
+
+    public void hapusQuiz(Quiz quiz) throws ValidasiException {
+        if (quiz.getStatus() != StatusQuiz.DRAFT) {
+            throw new ValidasiException("Hanya ujian berstatus DRAFT yang bisa dihapus. "
+                    + "Ujian yang sudah dipublikasikan cukup ditutup.");
+        }
+        quizDAO.delete(quiz.getIdQuiz());
+    }
+
+    public void publikasikan(Quiz quiz) throws ValidasiException {
+        pastikanDraft(quiz);
+        if (questionDAO.findByQuiz(quiz.getIdQuiz()).isEmpty()) {
+            throw new ValidasiException("Ujian belum memiliki soal.");
+        }
+        if (!quiz.getWaktuTutup().isAfter(LocalDateTime.now())) {
+            throw new ValidasiException("Waktu tutup ujian sudah lewat. Ubah jadwal terlebih dahulu.");
+        }
+        quizDAO.updateStatus(quiz.getIdQuiz(), StatusQuiz.PUBLISHED);
+        quiz.setStatus(StatusQuiz.PUBLISHED);
+    }
+
+    public void tutup(Quiz quiz) throws ValidasiException {
+        if (quiz.getStatus() != StatusQuiz.PUBLISHED) {
+            throw new ValidasiException("Hanya ujian yang sedang dipublikasikan yang bisa ditutup.");
+        }
+        quizDAO.updateStatus(quiz.getIdQuiz(), StatusQuiz.CLOSED);
+        quiz.setStatus(StatusQuiz.CLOSED);
+    }
 }
