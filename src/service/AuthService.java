@@ -22,3 +22,11 @@ public class AuthService {
         currentUser = user;
         return user;
     }
+
+    public void logout() {
+        currentUser = null;
+    }
+
+    public User getCurrentUser() {
+        return currentUser;
+    }
