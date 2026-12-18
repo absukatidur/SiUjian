@@ -14,3 +14,7 @@ public class UserService {
     public static final int MIN_PANJANG_PASSWORD = 6;
 
     private final UserDAO userDAO = new UserDAO();
+
+    public List<User> getAkunByRole(Role role) {
+        return userDAO.findByRole(role);
+    }
