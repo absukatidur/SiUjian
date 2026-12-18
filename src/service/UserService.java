@@ -38,3 +38,21 @@ public class UserService {
             throw terjemahkan(e);
         }
     }
+
+    public void hapusAkun(User user) throws ValidasiException {
+        try {
+            userDAO.delete(user.getIdUser());
+        } catch (DataAccessException e) {
+            if (e.isConstraintViolation()) {
+                throw new ValidasiException("Akun tidak bisa dihapus karena sudah memiliki data ujian.");
+            }
+            throw e;
+        }
+    }
+
+    /** @return password baru yang dibuat acak */
+    public String resetPassword(User user) {
+        String baru = PasswordUtil.generate(8);
+        userDAO.updatePassword(user.getIdUser(), PasswordUtil.hash(baru));
+        return baru;
+    }
