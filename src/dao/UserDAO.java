@@ -6,6 +6,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+
+import exception.DataAccessException;
 import model.Admin;
 import model.Dosen;
 import model.Mahasiswa;
@@ -149,5 +151,16 @@ public class UserDAO implements BaseDAO<User> {
         };
         user.setPasswordHash(rs.getString("password_hash"));
         return user;
+    }
+
+    private User findOne(String sql, Object param) {
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            ps.setObject(1, param);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Gagal mengambil data user.", e);
+        }
     }
 }
