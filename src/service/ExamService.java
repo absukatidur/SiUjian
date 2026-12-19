@@ -1,16 +1,14 @@
 package service;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import dao.AnswerDAO;
 import dao.AttemptDAO;
 import dao.QuestionDAO;
 import dao.QuizDAO;
 import exception.UjianTidakTersediaException;
 import exception.WaktuHabisException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import model.Answer;
 import model.Attempt;
 import model.Mahasiswa;
@@ -125,11 +123,24 @@ public class ExamService {
      * atau ujiannya sudah ditutup dosen, dinilai otomatis dengan status TIMEOUT.
      */
     private void finalisasiYangKedaluwarsa(List<Attempt> list) {
-        Map<Integer, Quiz> cache = new HashMap<>();
+        List<Quiz> cache = new ArrayList<>();
         for (Attempt a : list) {
             if (a.getStatus() == StatusAttempt.IN_PROGRESS
                     && (a.isExpired() || a.getQuiz().getStatus() == StatusQuiz.CLOSED)) {
-                Quiz lengkap = cache.computeIfAbsent(a.getQuiz().getIdQuiz(), this::muatQuizLengkap);
+                int idQuiz = a.getQuiz().getIdQuiz();
+                Quiz lengkap = null;
+                for (Quiz q : cache) {
+                    if (q.getIdQuiz() == idQuiz) {
+                        lengkap = q;
+                        break;
+                    }
+                }
+                if (lengkap == null) {
+                    lengkap = muatQuizLengkap(idQuiz);
+                    if (lengkap != null) {
+                        cache.add(lengkap);
+                    }
+                }
                 siapkanAttempt(a, lengkap, a.getMahasiswa());
                 submitUjian(a, StatusAttempt.TIMEOUT);
             }

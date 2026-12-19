@@ -6,9 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import model.PilihanGanda;
 import model.Question;
 import model.QuestionOption;
@@ -134,7 +132,7 @@ public class QuestionDAO implements BaseDAO<Question> {
     }
 
     private List<Question> load(String where, Object... params) {
-        Map<Integer, Question> map = new LinkedHashMap<>();
+        List<Question> listSoal = new ArrayList<>();
         String sqlSoal = "SELECT q.* FROM questions q " + where + " ORDER BY q.id_quiz, q.urutan, q.id_question";
         String sqlOpsi = "SELECT o.* FROM question_options o JOIN questions q ON q.id_question = o.id_question "
                 + where + " ORDER BY o.id_option";
@@ -152,7 +150,7 @@ public class QuestionDAO implements BaseDAO<Question> {
                         if (q instanceof PilihanGanda pg) {
                             pg.setAcakOpsi(rs.getBoolean("acak_opsi"));
                         }
-                        map.put(q.getIdQuestion(), q);
+                        listSoal.add(q);
                     }
                 }
             }
@@ -160,10 +158,13 @@ public class QuestionDAO implements BaseDAO<Question> {
                 bind(ps, params);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        Question q = map.get(rs.getInt("id_question"));
-                        if (q != null) {
-                            q.addOption(new QuestionOption(rs.getInt("id_option"),
-                                    rs.getString("teks_pilihan"), rs.getBoolean("is_correct")));
+                        int idQuestion = rs.getInt("id_question");
+                        for (Question q : listSoal) {
+                            if (q.getIdQuestion() == idQuestion) {
+                                q.addOption(new QuestionOption(rs.getInt("id_option"),
+                                        rs.getString("teks_pilihan"), rs.getBoolean("is_correct")));
+                                break;
+                            }
                         }
                     }
                 }
@@ -171,7 +172,7 @@ public class QuestionDAO implements BaseDAO<Question> {
         } catch (SQLException e) {
             throw wrap("membaca data soal", e);
         }
-        return new ArrayList<>(map.values());
+        return listSoal;
     }
 
     private void bind(PreparedStatement ps, Object[] params) throws SQLException {

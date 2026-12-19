@@ -1,5 +1,8 @@
 package gui;
 
+import exception.DataAccessException;
+import exception.UjianTidakTersediaException;
+import exception.WaktuHabisException;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -10,9 +13,7 @@ import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
@@ -26,9 +27,6 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
-import exception.DataAccessException;
-import exception.UjianTidakTersediaException;
-import exception.WaktuHabisException;
 import model.Answer;
 import model.Attempt;
 import model.Mahasiswa;
@@ -75,7 +73,7 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
     private final JButton btnBerikutnya = new JButton("Berikutnya >");
     private final JButton btnKumpulkan = new JButton("Kumpulkan Jawaban");
     private final List<JButton> tombolNomor = new ArrayList<>();
-    private final Map<Integer, List<QuestionOption>> urutanOpsi = new HashMap<>();
+    private final List<List<QuestionOption>> urutanOpsi = new ArrayList<>();
     private List<Question> soal = new ArrayList<>();
     private int indexAktif;
 
@@ -243,7 +241,7 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
         soal = attemptAktif.getQuiz().getQuestions();
         urutanOpsi.clear();
         for (Question q : soal) {
-            urutanOpsi.put(q.getIdQuestion(), q.getOpsiUntukDitampilkan());
+            urutanOpsi.add(q.getOpsiUntukDitampilkan());
         }
         buatTombolNavigasi();
         lblJudul.setText(attemptAktif.getQuiz().getJudul());
@@ -280,7 +278,7 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
         ButtonGroup group = new ButtonGroup();
         Answer jawaban = attemptAktif.getAnswer(question);
         char huruf = 'A';
-        for (QuestionOption opsi : urutanOpsi.get(question.getIdQuestion())) {
+        for (QuestionOption opsi : urutanOpsi.get(indexAktif)) {
             String teks = question instanceof PilihanGanda ? huruf++ + ".  " + opsi.getTeksPilihan()
                     : opsi.getTeksPilihan();
             JRadioButton rb = new JRadioButton(teks);

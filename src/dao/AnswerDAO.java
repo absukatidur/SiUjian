@@ -1,16 +1,13 @@
 package dao;
 
+import exception.DataAccessException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.sql.Types;
-
-import exception.DataAccessException;
+import java.util.ArrayList;
+import java.util.List;
 import model.Answer;
 import model.Attempt;
 import model.Question;
@@ -26,17 +23,21 @@ public class AnswerDAO {
      * attempt.getQuiz().getQuestions(), jadi soal harus sudah dimuat.
      */
     public List<Answer> findByAttempt(Attempt attempt) {
-        Map<Integer, Question> soal = new HashMap<>();
-        for (Question q : attempt.getQuiz().getQuestions()) {
-            soal.put(q.getIdQuestion(), q);
-        }
+        List<Question> daftarSoal = new ArrayList<>(attempt.getQuiz().getQuestions());
         List<Answer> list = new ArrayList<>();
         try (PreparedStatement ps = conn().prepareStatement(
                 "SELECT id_question, id_option FROM answers WHERE id_attempt = ?")) {
             ps.setInt(1, attempt.getIdAttempt());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Question q = soal.get(rs.getInt("id_question"));
+                    int idQuestion = rs.getInt("id_question");
+                    Question q = null;
+                    for (Question item : daftarSoal) {
+                        if (item.getIdQuestion() == idQuestion) {
+                            q = item;
+                            break;
+                        }
+                    }
                     if (q == null) {
                         continue;
                     }
