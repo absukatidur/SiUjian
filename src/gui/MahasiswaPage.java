@@ -6,6 +6,7 @@ import exception.WaktuHabisException;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -15,6 +16,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -22,7 +24,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
@@ -40,7 +41,7 @@ import service.ExamService;
 import service.QuizTimer;
 import service.TimerListener;
 
-/** Halaman mahasiswa: daftar ujian, pengerjaan ujian dengan timer, riwayat nilai. */
+/** Halaman mahasiswa bergaya Emerald & Navy Card-Based (tanpa HashMap). */
 public class MahasiswaPage extends DashboardPage implements TimerListener {
 
     private static final String CARD_DASHBOARD = "dashboard";
@@ -55,6 +56,15 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
     private final JPanel cardPanel = new JPanel(cards);
 
     // --- dashboard ---
+    private final JLabel lblStatTersedia = new JLabel("0");
+    private final JLabel lblStatRiwayat = new JLabel("0");
+    private final JLabel lblStatRata = new JLabel("-");
+
+    private JButton btnTabTersedia;
+    private JButton btnTabRiwayat;
+    private final CardLayout tabCards = new CardLayout();
+    private final JPanel tabContent = new JPanel(tabCards);
+
     private final DefaultTableModel modelTersedia =
             UiUtil.tableModel("Judul", "Dosen", "Durasi", "Dibuka", "Ditutup", "Jumlah Soal");
     private final JTable tblTersedia = UiUtil.table(modelTersedia);
@@ -66,12 +76,13 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
     private final JLabel lblJudul = new JLabel();
     private final JLabel lblTimer = new JLabel();
     private final JLabel lblNomor = new JLabel();
+    private final JLabel lblTipeBobot = new JLabel();
     private final JTextArea txtPertanyaan = new JTextArea(5, 40);
     private final JPanel panelOpsi = new JPanel();
-    private final JPanel panelNavigasi = new JPanel(new GridLayout(0, 5, 4, 4));
-    private final JButton btnSebelumnya = new JButton("< Sebelumnya");
-    private final JButton btnBerikutnya = new JButton("Berikutnya >");
-    private final JButton btnKumpulkan = new JButton("Kumpulkan Jawaban");
+    private final JPanel panelNavigasi = new JPanel(new GridLayout(0, 5, 6, 6));
+    private final JButton btnSebelumnya = UiUtil.secondaryButton("← Sebelumnya");
+    private final JButton btnBerikutnya = UiUtil.navyButton("Berikutnya →");
+    private final JButton btnKumpulkan = UiUtil.primaryButton("Kumpulkan Jawaban");
     private final List<JButton> tombolNomor = new ArrayList<>();
     private final List<List<QuestionOption>> urutanOpsi = new ArrayList<>();
     private List<Question> soal = new ArrayList<>();
@@ -87,16 +98,47 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
 
     @Override
     protected void initComponents() {
+        cardPanel.setOpaque(false);
         cardPanel.add(buatPanelDashboard(), CARD_DASHBOARD);
         cardPanel.add(buatPanelUjian(), CARD_UJIAN);
         contentPanel.add(cardPanel, BorderLayout.CENTER);
     }
 
     private JPanel buatPanelDashboard() {
-        // Tab ujian tersedia
-        JButton btnRefresh = new JButton("Refresh");
-        btnRefresh.addActionListener(e -> tampilkanUjianTersedia());
-        JButton btnMulai = new JButton("Mulai / Lanjutkan Ujian");
+        // --- 3 Kartu Metrik ---
+        JPanel statRow = new JPanel(new GridLayout(1, 3, 14, 0));
+        statRow.setOpaque(false);
+        statRow.add(UiUtil.statCard("Ujian Tersedia", lblStatTersedia, "Siap dikerjakan sekarang", UiUtil.WARNA_EMERALD));
+        statRow.add(UiUtil.statCard("Riwayat Pengerjaan", lblStatRiwayat, "Total sesi ujian diikuti", UiUtil.WARNA_NAVY));
+        statRow.add(UiUtil.statCard("Rata-Rata Nilai", lblStatRata, "Akumulasi ujian selesai", UiUtil.WARNA_PERINGATAN));
+
+        // --- Kartu Utama Tab Pill ---
+        JPanel mainCard = UiUtil.card(16, 18);
+
+        JPanel topBar = new JPanel(new BorderLayout());
+        topBar.setOpaque(false);
+        topBar.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+
+        JPanel pillGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        pillGroup.setOpaque(false);
+        btnTabTersedia = UiUtil.primaryButton("Ujian Tersedia");
+        btnTabRiwayat = UiUtil.secondaryButton("Riwayat & Nilai");
+        btnTabTersedia.addActionListener(e -> pilihTab(true));
+        btnTabRiwayat.addActionListener(e -> pilihTab(false));
+        pillGroup.add(btnTabTersedia);
+        pillGroup.add(btnTabRiwayat);
+
+        JButton btnRefresh = UiUtil.secondaryButton("Refresh");
+        btnRefresh.addActionListener(e -> {
+            tampilkanUjianTersedia();
+            tampilkanRiwayatNilai();
+        });
+
+        topBar.add(pillGroup, BorderLayout.WEST);
+        topBar.add(btnRefresh, BorderLayout.EAST);
+
+        // Panel Tab 1: Ujian Tersedia
+        JButton btnMulai = UiUtil.primaryButton("Mulai / Lanjutkan Ujian  →");
         btnMulai.addActionListener(e -> mulaiUjianTerpilih());
         tblTersedia.addMouseListener(new MouseAdapter() {
             @Override
@@ -106,72 +148,154 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
                 }
             }
         });
-        JPanel aksiTersedia = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        aksiTersedia.add(btnRefresh);
+        JPanel aksiTersedia = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        aksiTersedia.setOpaque(false);
+        aksiTersedia.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 0));
         aksiTersedia.add(btnMulai);
-        JPanel tabTersedia = new JPanel(new BorderLayout(0, 8));
-        tabTersedia.add(new JLabel("Pilih ujian lalu klik \"Mulai\". Timer langsung berjalan setelah ujian dimulai."),
-                BorderLayout.NORTH);
+
+        JLabel infoTersedia = new JLabel("Pilih ujian pada tabel lalu klik Mulai. Timer langsung berjalan setelah ujian dibuka.");
+        infoTersedia.setFont(infoTersedia.getFont().deriveFont(12f));
+        infoTersedia.setForeground(UiUtil.WARNA_MUTED);
+        infoTersedia.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+
+        JPanel tabTersedia = new JPanel(new BorderLayout());
+        tabTersedia.setOpaque(false);
+        tabTersedia.add(infoTersedia, BorderLayout.NORTH);
         tabTersedia.add(new JScrollPane(tblTersedia), BorderLayout.CENTER);
         tabTersedia.add(aksiTersedia, BorderLayout.SOUTH);
 
-        // Tab riwayat & nilai
-        JButton btnRefreshRiwayat = new JButton("Refresh");
-        btnRefreshRiwayat.addActionListener(e -> tampilkanRiwayatNilai());
-        JPanel aksiRiwayat = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        aksiRiwayat.add(btnRefreshRiwayat);
-        JPanel tabRiwayat = new JPanel(new BorderLayout(0, 8));
+        // Panel Tab 2: Riwayat & Nilai
+        JPanel tabRiwayat = new JPanel(new BorderLayout());
+        tabRiwayat.setOpaque(false);
         tabRiwayat.add(new JScrollPane(UiUtil.table(modelRiwayat)), BorderLayout.CENTER);
-        tabRiwayat.add(aksiRiwayat, BorderLayout.SOUTH);
 
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Ujian Tersedia", UiUtil.padding(tabTersedia, 8));
-        tabs.addTab("Riwayat & Nilai", UiUtil.padding(tabRiwayat, 8));
-        JPanel p = new JPanel(new BorderLayout());
-        p.add(tabs, BorderLayout.CENTER);
-        return p;
+        tabContent.setOpaque(false);
+        tabContent.add(tabTersedia, "tersedia");
+        tabContent.add(tabRiwayat, "riwayat");
+
+        mainCard.add(topBar, BorderLayout.NORTH);
+        mainCard.add(tabContent, BorderLayout.CENTER);
+
+        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        wrapper.setOpaque(false);
+        wrapper.add(statRow, BorderLayout.NORTH);
+        wrapper.add(mainCard, BorderLayout.CENTER);
+        return wrapper;
+    }
+
+    private void pilihTab(boolean tersedia) {
+        tabCards.show(tabContent, tersedia ? "tersedia" : "riwayat");
+        btnTabTersedia.setBackground(tersedia ? UiUtil.WARNA_EMERALD_GELAP : Color.WHITE);
+        btnTabTersedia.setForeground(tersedia ? Color.WHITE : UiUtil.WARNA_TEKS);
+        btnTabRiwayat.setBackground(!tersedia ? UiUtil.WARNA_EMERALD_GELAP : Color.WHITE);
+        btnTabRiwayat.setForeground(!tersedia ? Color.WHITE : UiUtil.WARNA_TEKS);
     }
 
     private JPanel buatPanelUjian() {
+        // --- Header Ujian & Timer Pill ---
+        JPanel atasCard = UiUtil.card(12, 18);
         lblJudul.setFont(lblJudul.getFont().deriveFont(Font.BOLD, 18f));
-        lblTimer.setFont(lblTimer.getFont().deriveFont(Font.BOLD, 22f));
-        JPanel atas = new JPanel(new BorderLayout());
-        atas.add(lblJudul, BorderLayout.WEST);
-        atas.add(lblTimer, BorderLayout.EAST);
-        atas.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+        lblJudul.setForeground(UiUtil.WARNA_NAVY_GELAP);
 
-        lblNomor.setFont(lblNomor.getFont().deriveFont(Font.BOLD));
+        lblTimer.setFont(lblTimer.getFont().deriveFont(Font.BOLD, 17f));
+        lblTimer.setOpaque(true);
+        lblTimer.setBackground(UiUtil.WARNA_MINT_BG);
+        lblTimer.setForeground(UiUtil.WARNA_EMERALD_GELAP);
+        lblTimer.setBorder(BorderFactory.createCompoundBorder(
+                new UiUtil.RoundedLineBorder(UiUtil.WARNA_EMERALD, 1, 10),
+                BorderFactory.createEmptyBorder(6, 14, 6, 14)));
+
+        atasCard.add(lblJudul, BorderLayout.WEST);
+        atasCard.add(lblTimer, BorderLayout.EAST);
+
+        // --- Kartu Soal & Pilihan ---
+        JPanel soalCard = UiUtil.card(18, 22);
+
+        JPanel barMetaSoal = new JPanel(new BorderLayout());
+        barMetaSoal.setOpaque(false);
+        barMetaSoal.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+
+        lblNomor.setFont(lblNomor.getFont().deriveFont(Font.BOLD, 13.5f));
+        lblNomor.setForeground(UiUtil.WARNA_NAVY);
+
+        lblTipeBobot.setFont(lblTipeBobot.getFont().deriveFont(Font.BOLD, 12f));
+        lblTipeBobot.setForeground(UiUtil.WARNA_EMERALD_GELAP);
+
+        barMetaSoal.add(lblNomor, BorderLayout.WEST);
+        barMetaSoal.add(lblTipeBobot, BorderLayout.EAST);
+
         txtPertanyaan.setEditable(false);
         txtPertanyaan.setLineWrap(true);
         txtPertanyaan.setWrapStyleWord(true);
+        txtPertanyaan.setBackground(UiUtil.WARNA_ZEBRA);
+        txtPertanyaan.setForeground(UiUtil.WARNA_TEKS);
         txtPertanyaan.setFont(txtPertanyaan.getFont().deriveFont(15f));
-        panelOpsi.setLayout(new BoxLayout(panelOpsi, BoxLayout.Y_AXIS));
+        txtPertanyaan.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+
+        JScrollPane scrollPertanyaan = new JScrollPane(txtPertanyaan);
+        scrollPertanyaan.setBorder(new UiUtil.RoundedLineBorder(UiUtil.WARNA_BORDER, 1, 10));
 
         JPanel kepalaSoal = new JPanel(new BorderLayout(0, 6));
-        kepalaSoal.add(lblNomor, BorderLayout.NORTH);
-        kepalaSoal.add(new JScrollPane(txtPertanyaan), BorderLayout.CENTER);
+        kepalaSoal.setOpaque(false);
+        kepalaSoal.add(barMetaSoal, BorderLayout.NORTH);
+        kepalaSoal.add(scrollPertanyaan, BorderLayout.CENTER);
 
-        JPanel tengah = new JPanel(new BorderLayout(0, 10));
-        tengah.add(kepalaSoal, BorderLayout.NORTH);
-        tengah.add(new JScrollPane(panelOpsi), BorderLayout.CENTER);
+        panelOpsi.setLayout(new BoxLayout(panelOpsi, BoxLayout.Y_AXIS));
+        panelOpsi.setOpaque(false);
+        panelOpsi.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 0));
 
-        JPanel navWrapper = new JPanel(new BorderLayout());
-        navWrapper.setBorder(BorderFactory.createTitledBorder("Nomor Soal"));
-        navWrapper.add(panelNavigasi, BorderLayout.NORTH);
-        navWrapper.setPreferredSize(new Dimension(260, 0));
+        JScrollPane scrollOpsi = new JScrollPane(panelOpsi);
+        scrollOpsi.setBorder(null);
+        scrollOpsi.getViewport().setBackground(Color.WHITE);
 
+        soalCard.add(kepalaSoal, BorderLayout.NORTH);
+        soalCard.add(scrollOpsi, BorderLayout.CENTER);
+
+        // --- Kartu Navigasi Nomor Kanan ---
+        JPanel navCard = UiUtil.card(16, 16);
+        navCard.setPreferredSize(new Dimension(270, 0));
+
+        JLabel lblNavTitle = new JLabel("Navigasi Nomor Soal");
+        lblNavTitle.setFont(lblNavTitle.getFont().deriveFont(Font.BOLD, 14f));
+        lblNavTitle.setForeground(UiUtil.WARNA_NAVY_GELAP);
+        lblNavTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+
+        panelNavigasi.setOpaque(false);
+        JPanel navTop = new JPanel(new BorderLayout());
+        navTop.setOpaque(false);
+        navTop.add(lblNavTitle, BorderLayout.NORTH);
+        navTop.add(panelNavigasi, BorderLayout.CENTER);
+
+        JLabel legenda = new JLabel("<html><font color='#10B981'>■</font> Sudah dijawab &nbsp;&nbsp;"
+                + "<font color='#1E3A8A'>■</font> Aktif</html>");
+        legenda.setFont(legenda.getFont().deriveFont(11.5f));
+        legenda.setForeground(UiUtil.WARNA_MUTED);
+
+        navCard.add(navTop, BorderLayout.NORTH);
+        navCard.add(legenda, BorderLayout.SOUTH);
+
+        // --- Bar Tombol Bawah ---
         btnSebelumnya.addActionListener(e -> tampilkanSoal(soal.get(indexAktif - 1)));
         btnBerikutnya.addActionListener(e -> tampilkanSoal(soal.get(indexAktif + 1)));
         btnKumpulkan.addActionListener(e -> kumpulkanJawaban());
-        JPanel bawah = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        bawah.add(btnSebelumnya);
-        bawah.add(btnBerikutnya);
-        bawah.add(btnKumpulkan);
 
-        JPanel p = new JPanel(new BorderLayout(10, 0));
-        p.add(atas, BorderLayout.NORTH);
-        p.add(tengah, BorderLayout.CENTER);
-        p.add(navWrapper, BorderLayout.EAST);
+        JPanel bawah = new JPanel(new BorderLayout());
+        bawah.setOpaque(false);
+        bawah.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 0));
+
+        JPanel navStep = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        navStep.setOpaque(false);
+        navStep.add(btnSebelumnya);
+        navStep.add(btnBerikutnya);
+
+        bawah.add(navStep, BorderLayout.WEST);
+        bawah.add(btnKumpulkan, BorderLayout.EAST);
+
+        JPanel p = new JPanel(new BorderLayout(14, 12));
+        p.setOpaque(false);
+        p.add(atasCard, BorderLayout.NORTH);
+        p.add(soalCard, BorderLayout.CENTER);
+        p.add(navCard, BorderLayout.EAST);
         p.add(bawah, BorderLayout.SOUTH);
         return p;
     }
@@ -183,6 +307,7 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
     public void tampilkanUjianTersedia() {
         try {
             daftarTersedia = examService.getUjianTersedia(mahasiswa);
+            lblStatTersedia.setText(daftarTersedia.size() + " Ujian");
             modelTersedia.setRowCount(0);
             for (Quiz q : daftarTersedia) {
                 modelTersedia.addRow(new Object[]{q.getJudul(), q.getDosen().getNama(),
@@ -196,12 +321,21 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
 
     public void tampilkanRiwayatNilai() {
         try {
+            List<Attempt> riwayat = examService.getRiwayat(mahasiswa);
+            lblStatRiwayat.setText(riwayat.size() + " Sesi");
             modelRiwayat.setRowCount(0);
-            for (Attempt a : examService.getRiwayat(mahasiswa)) {
+            double total = 0;
+            int selesai = 0;
+            for (Attempt a : riwayat) {
+                if (a.getNilai() != null && a.getStatus() != StatusAttempt.IN_PROGRESS) {
+                    total += a.getNilai();
+                    selesai++;
+                }
                 modelRiwayat.addRow(new Object[]{a.getQuiz().getJudul(), UiUtil.format(a.getWaktuMulai()),
                     UiUtil.format(a.getWaktuSelesai()), UiUtil.label(a.getStatus()),
                     UiUtil.formatNilai(a.getNilai())});
             }
+            lblStatRata.setText(selesai == 0 ? "-" : String.format("%.2f", total / selesai));
         } catch (DataAccessException e) {
             UiUtil.error(this, e.getMessage());
         }
@@ -259,7 +393,9 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
         for (int i = 0; i < soal.size(); i++) {
             Question q = soal.get(i);
             JButton b = new JButton(String.valueOf(i + 1));
-            b.setMargin(new java.awt.Insets(2, 2, 2, 2));
+            b.setFocusPainted(false);
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            b.setPreferredSize(new Dimension(42, 36));
             b.addActionListener(e -> tampilkanSoal(q));
             tombolNomor.add(b);
             panelNavigasi.add(b);
@@ -269,8 +405,8 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
 
     public void tampilkanSoal(Question question) {
         indexAktif = soal.indexOf(question);
-        lblNomor.setText("Soal " + (indexAktif + 1) + " dari " + soal.size()
-                + "   |   " + question.getTipe() + "   |   Bobot " + question.getBobot());
+        lblNomor.setText("Soal " + (indexAktif + 1) + " dari " + soal.size());
+        lblTipeBobot.setText(question.getTipe() + "  •  Bobot " + question.getBobot());
         txtPertanyaan.setText(question.getPertanyaan());
         txtPertanyaan.setCaretPosition(0);
 
@@ -279,15 +415,31 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
         Answer jawaban = attemptAktif.getAnswer(question);
         char huruf = 'A';
         for (QuestionOption opsi : urutanOpsi.get(indexAktif)) {
-            String teks = question instanceof PilihanGanda ? huruf++ + ".  " + opsi.getTeksPilihan()
+            boolean terpilih = jawaban != null && jawaban.getSelectedOption() == opsi;
+            String teks = question instanceof PilihanGanda ? huruf++ + ".   " + opsi.getTeksPilihan()
                     : opsi.getTeksPilihan();
+
+            JPanel boxOpsi = new JPanel(new BorderLayout());
+            boxOpsi.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+            boxOpsi.setBackground(terpilih ? UiUtil.WARNA_MINT_BG : UiUtil.WARNA_ZEBRA);
+            boxOpsi.setBorder(BorderFactory.createCompoundBorder(
+                    new UiUtil.RoundedLineBorder(terpilih ? UiUtil.WARNA_EMERALD : UiUtil.WARNA_BORDER,
+                            terpilih ? 2 : 1, 10),
+                    BorderFactory.createEmptyBorder(6, 12, 6, 12)));
+
             JRadioButton rb = new JRadioButton(teks);
-            rb.setFont(rb.getFont().deriveFont(15f));
-            rb.setBorder(BorderFactory.createEmptyBorder(6, 4, 6, 4));
-            rb.setSelected(jawaban != null && jawaban.getSelectedOption() == opsi);
+            rb.setOpaque(false);
+            rb.setFocusPainted(false);
+            rb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            rb.setFont(rb.getFont().deriveFont(terpilih ? Font.BOLD : Font.PLAIN, 14f));
+            rb.setForeground(terpilih ? UiUtil.WARNA_NAVY_GELAP : UiUtil.WARNA_TEKS);
+            rb.setSelected(terpilih);
             rb.addActionListener(e -> pilihJawaban(question, opsi));
+
             group.add(rb);
-            panelOpsi.add(rb);
+            boxOpsi.add(rb, BorderLayout.CENTER);
+            panelOpsi.add(boxOpsi);
+            panelOpsi.add(Box.createVerticalStrut(8));
         }
         panelOpsi.revalidate();
         panelOpsi.repaint();
@@ -300,7 +452,7 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
     public void pilihJawaban(Question question, QuestionOption option) {
         try {
             examService.simpanJawaban(attemptAktif, new Answer(question, option));
-            perbaruiNavigasi();
+            tampilkanSoal(question);
         } catch (WaktuHabisException e) {
             selesaikanUjian(StatusAttempt.TIMEOUT, e.getMessage());
         } catch (DataAccessException e) {
@@ -314,10 +466,20 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
             JButton b = tombolNomor.get(i);
             boolean dijawab = attemptAktif.isDijawab(soal.get(i));
             boolean aktif = i == indexAktif;
-            // hijau = sudah dijawab, teks biru tebal = soal yang sedang dibuka
-            b.setBackground(dijawab ? UiUtil.WARNA_SUKSES : null);
-            b.setForeground(dijawab ? Color.WHITE : (aktif ? UiUtil.WARNA_UTAMA : Color.BLACK));
-            b.setFont(b.getFont().deriveFont(aktif ? Font.BOLD : Font.PLAIN, aktif ? 15f : 12f));
+            if (dijawab) {
+                b.setBackground(UiUtil.WARNA_EMERALD);
+                b.setForeground(Color.WHITE);
+            } else if (aktif) {
+                b.setBackground(new Color(219, 234, 254));
+                b.setForeground(UiUtil.WARNA_NAVY);
+            } else {
+                b.setBackground(Color.WHITE);
+                b.setForeground(UiUtil.WARNA_TEKS);
+            }
+            b.setBorder(new UiUtil.RoundedLineBorder(
+                    aktif ? UiUtil.WARNA_NAVY : (dijawab ? UiUtil.WARNA_EMERALD_GELAP : UiUtil.WARNA_BORDER),
+                    aktif ? 2 : 1, 8));
+            b.setFont(b.getFont().deriveFont(aktif || dijawab ? Font.BOLD : Font.PLAIN, 13f));
         }
     }
 
@@ -360,8 +522,17 @@ public class MahasiswaPage extends DashboardPage implements TimerListener {
     @Override
     public void onTick(long sisaDetik) {
         SwingUtilities.invokeLater(() -> {
-            lblTimer.setText("Sisa waktu  " + UiUtil.formatDurasi(sisaDetik));
-            lblTimer.setForeground(sisaDetik <= 60 ? UiUtil.WARNA_BAHAYA : UiUtil.WARNA_UTAMA);
+            lblTimer.setText("Sisa Waktu: " + UiUtil.formatDurasi(sisaDetik));
+            if (sisaDetik <= 60) {
+                lblTimer.setBackground(new Color(254, 242, 242));
+                lblTimer.setForeground(UiUtil.WARNA_BAHAYA);
+                lblTimer.setBorder(BorderFactory.createCompoundBorder(
+                        new UiUtil.RoundedLineBorder(UiUtil.WARNA_BAHAYA, 1, 10),
+                        BorderFactory.createEmptyBorder(6, 14, 6, 14)));
+            } else {
+                lblTimer.setBackground(UiUtil.WARNA_MINT_BG);
+                lblTimer.setForeground(UiUtil.WARNA_EMERALD_GELAP);
+            }
         });
     }
 

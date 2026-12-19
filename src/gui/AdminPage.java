@@ -1,11 +1,16 @@
 package gui;
 
+import exception.DataAccessException;
+import exception.ValidasiException;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -14,8 +19,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
-import exception.DataAccessException;
-import exception.ValidasiException;
 import model.Admin;
 import model.Dosen;
 import model.Mahasiswa;
@@ -24,11 +27,18 @@ import model.User;
 import service.AuthService;
 import service.UserService;
 
-/** Halaman administrator: kelola akun mahasiswa dan dosen. */
+/** Halaman administrator bergaya Emerald & Navy Card-Based. */
 public class AdminPage extends DashboardPage {
 
     private final UserService userService = new UserService();
-    private final JComboBox<Role> cbRole = new JComboBox<>(new Role[]{Role.MAHASISWA, Role.DOSEN});
+    private Role roleAktif = Role.MAHASISWA;
+    private JButton btnTabMahasiswa;
+    private JButton btnTabDosen;
+
+    private final JLabel lblStatAktif = new JLabel("0");
+    private final JLabel lblStatMhs = new JLabel("0");
+    private final JLabel lblStatDosen = new JLabel("0");
+
     private final DefaultTableModel model = UiUtil.tableModel("Nama", "Username", "NIM");
     private final JTable tabel = UiUtil.table(model);
     private List<User> daftar = new ArrayList<>();
@@ -41,31 +51,75 @@ public class AdminPage extends DashboardPage {
 
     @Override
     protected void initComponents() {
-        cbRole.addActionListener(e -> tampilkanDaftarAkun(roleTerpilih()));
-        JPanel atas = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        atas.add(new JLabel("Jenis akun:"));
-        atas.add(cbRole);
+        // --- 3 Kartu Metrik Atas ---
+        JPanel statRow = new JPanel(new GridLayout(1, 3, 14, 0));
+        statRow.setOpaque(false);
+        statRow.add(UiUtil.statCard("Kategori Ditampilkan", lblStatAktif, "Data aktif pada tabel", UiUtil.WARNA_EMERALD));
+        statRow.add(UiUtil.statCard("Total Akun Mahasiswa", lblStatMhs, "Peserta ujian terdaftar", UiUtil.WARNA_NAVY));
+        statRow.add(UiUtil.statCard("Total Akun Dosen", lblStatDosen, "Pengampu & pembuat soal", UiUtil.WARNA_PERINGATAN));
 
-        JPanel aksi = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        aksi.add(tombol("Tambah", this::tambahAkun));
-        aksi.add(tombol("Ubah", this::ubahAkun));
-        aksi.add(tombol("Hapus", this::hapusAkun));
-        aksi.add(tombol("Reset Password", this::resetPassword));
-        aksi.add(tombol("Refresh", () -> tampilkanDaftarAkun(roleTerpilih())));
+        // --- Kartu Utama Tabel & Filter ---
+        JPanel mainCard = UiUtil.card(16, 18);
 
-        contentPanel.add(atas, BorderLayout.NORTH);
-        contentPanel.add(new JScrollPane(tabel), BorderLayout.CENTER);
-        contentPanel.add(aksi, BorderLayout.SOUTH);
+        JPanel filterBar = new JPanel(new BorderLayout());
+        filterBar.setOpaque(false);
+        filterBar.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+
+        JPanel pillGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        pillGroup.setOpaque(false);
+        JLabel lblFilter = new JLabel("Manajemen Akun:");
+        lblFilter.setFont(lblFilter.getFont().deriveFont(Font.BOLD, 14f));
+        lblFilter.setForeground(UiUtil.WARNA_NAVY_GELAP);
+
+        btnTabMahasiswa = UiUtil.primaryButton("Mahasiswa");
+        btnTabDosen = UiUtil.secondaryButton("Dosen");
+        btnTabMahasiswa.addActionListener(e -> tampilkanDaftarAkun(Role.MAHASISWA));
+        btnTabDosen.addActionListener(e -> tampilkanDaftarAkun(Role.DOSEN));
+
+        pillGroup.add(lblFilter);
+        pillGroup.add(btnTabMahasiswa);
+        pillGroup.add(btnTabDosen);
+
+        JButton btnRefresh = UiUtil.secondaryButton("Refresh");
+        btnRefresh.addActionListener(e -> tampilkanDaftarAkun(roleAktif));
+
+        filterBar.add(pillGroup, BorderLayout.WEST);
+        filterBar.add(btnRefresh, BorderLayout.EAST);
+
+        JScrollPane scroll = new JScrollPane(tabel);
+        scroll.setBorder(BorderFactory.createLineBorder(UiUtil.WARNA_BORDER));
+        scroll.getViewport().setBackground(Color.WHITE);
+
+        JPanel aksi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        aksi.setOpaque(false);
+        aksi.setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
+        aksi.add(tombol(UiUtil.primaryButton("+ Tambah Akun"), this::tambahAkun));
+        aksi.add(tombol(UiUtil.navyButton("Ubah"), this::ubahAkun));
+        aksi.add(tombol(UiUtil.warningButton("Reset Password"), this::resetPassword));
+        aksi.add(tombol(UiUtil.dangerButton("Hapus"), this::hapusAkun));
+
+        mainCard.add(filterBar, BorderLayout.NORTH);
+        mainCard.add(scroll, BorderLayout.CENTER);
+        mainCard.add(aksi, BorderLayout.SOUTH);
+
+        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        wrapper.setOpaque(false);
+        wrapper.add(statRow, BorderLayout.NORTH);
+        wrapper.add(mainCard, BorderLayout.CENTER);
+        contentPanel.add(wrapper, BorderLayout.CENTER);
     }
 
-    private JButton tombol(String teks, Runnable aksi) {
-        JButton b = new JButton(teks);
+    private JButton tombol(JButton b, Runnable aksi) {
         b.addActionListener(e -> aksi.run());
         return b;
     }
 
-    private Role roleTerpilih() {
-        return (Role) cbRole.getSelectedItem();
+    private void perbaruiGayaTab() {
+        boolean isMhs = roleAktif == Role.MAHASISWA;
+        btnTabMahasiswa.setBackground(isMhs ? UiUtil.WARNA_EMERALD_GELAP : Color.WHITE);
+        btnTabMahasiswa.setForeground(isMhs ? Color.WHITE : UiUtil.WARNA_TEKS);
+        btnTabDosen.setBackground(!isMhs ? UiUtil.WARNA_EMERALD_GELAP : Color.WHITE);
+        btnTabDosen.setForeground(!isMhs ? Color.WHITE : UiUtil.WARNA_TEKS);
     }
 
     private String labelNomorInduk(Role role) {
@@ -82,8 +136,17 @@ public class AdminPage extends DashboardPage {
     }
 
     public void tampilkanDaftarAkun(Role role) {
+        this.roleAktif = role;
+        perbaruiGayaTab();
         try {
-            daftar = userService.getAkunByRole(role);
+            List<User> listMhs = userService.getAkunByRole(Role.MAHASISWA);
+            List<User> listDosen = userService.getAkunByRole(Role.DOSEN);
+            daftar = role == Role.MAHASISWA ? listMhs : listDosen;
+
+            lblStatAktif.setText(daftar.size() + " " + role.getLabel());
+            lblStatMhs.setText(listMhs.size() + " Akun");
+            lblStatDosen.setText(listDosen.size() + " Akun");
+
             model.setColumnIdentifiers(new Object[]{"Nama", "Username", labelNomorInduk(role)});
             model.setRowCount(0);
             for (User u : daftar) {
@@ -95,11 +158,11 @@ public class AdminPage extends DashboardPage {
     }
 
     public void tambahAkun() {
-        Role role = roleTerpilih();
-        JTextField txtNama = new JTextField(25);
-        JTextField txtUsername = new JTextField(25);
-        JTextField txtNomor = new JTextField(25);
-        JPasswordField txtPassword = new JPasswordField(25);
+        Role role = roleAktif;
+        JTextField txtNama = UiUtil.textField(25);
+        JTextField txtUsername = UiUtil.textField(25);
+        JTextField txtNomor = UiUtil.textField(25);
+        JPasswordField txtPassword = UiUtil.passwordField(25);
         JPanel form = UiUtil.form("Nama", txtNama, "Username", txtUsername,
                 labelNomorInduk(role), txtNomor, "Password awal", txtPassword);
 
@@ -126,9 +189,12 @@ public class AdminPage extends DashboardPage {
         if (user == null) {
             return;
         }
-        JTextField txtNama = new JTextField(user.getNama(), 25);
-        JTextField txtUsername = new JTextField(user.getUsername(), 25);
-        JTextField txtNomor = new JTextField(user.getNomorInduk(), 25);
+        JTextField txtNama = UiUtil.textField(25);
+        txtNama.setText(user.getNama());
+        JTextField txtUsername = UiUtil.textField(25);
+        txtUsername.setText(user.getUsername());
+        JTextField txtNomor = UiUtil.textField(25);
+        txtNomor.setText(user.getNomorInduk());
         JPanel form = UiUtil.form("Nama", txtNama, "Username", txtUsername,
                 labelNomorInduk(user.getRole()), txtNomor);
 
@@ -147,7 +213,7 @@ public class AdminPage extends DashboardPage {
                 UiUtil.error(this, e.getMessage());
             }
         }
-        tampilkanDaftarAkun(roleTerpilih());
+        tampilkanDaftarAkun(roleAktif);
     }
 
     public void hapusAkun() {
@@ -160,7 +226,7 @@ public class AdminPage extends DashboardPage {
         } catch (ValidasiException | DataAccessException e) {
             UiUtil.error(this, e.getMessage());
         }
-        tampilkanDaftarAkun(roleTerpilih());
+        tampilkanDaftarAkun(roleAktif);
     }
 
     public void resetPassword() {
@@ -170,7 +236,8 @@ public class AdminPage extends DashboardPage {
         }
         try {
             String baru = userService.resetPassword(user);
-            JTextField tampil = new JTextField(baru);
+            JTextField tampil = UiUtil.textField(18);
+            tampil.setText(baru);
             tampil.setEditable(false);
             JOptionPane.showMessageDialog(this, new Object[]{
                 "Password baru untuk " + user.getUsername() + ":", tampil,

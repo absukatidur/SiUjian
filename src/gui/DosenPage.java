@@ -1,12 +1,16 @@
 package gui;
 
+import exception.DataAccessException;
+import exception.ValidasiException;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.awt.Insets;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -23,16 +27,12 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
-import javax.swing.JSeparator;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
-import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
-import exception.DataAccessException;
-import exception.ValidasiException;
 import model.Attempt;
 import model.BenarSalah;
 import model.Dosen;
@@ -47,7 +47,7 @@ import service.AuthService;
 import service.ExamService;
 import service.QuizService;
 
-/** Halaman dosen: kelola ujian, kelola soal, publikasi, dan hasil ujian. */
+/** Halaman dosen bergaya Emerald & Navy Card-Based. */
 public class DosenPage extends DashboardPage {
 
     private final Dosen dosen;
@@ -58,6 +58,10 @@ public class DosenPage extends DashboardPage {
     private final JTable tabel = UiUtil.table(model);
     private List<Quiz> daftar = new ArrayList<>();
 
+    private final JLabel lblStatTotal = new JLabel("0");
+    private final JLabel lblStatAktif = new JLabel("0");
+    private final JLabel lblStatDraft = new JLabel("0");
+
     public DosenPage(Dosen dosen, AuthService authService) {
         super(dosen, authService);
         this.dosen = dosen;
@@ -67,35 +71,66 @@ public class DosenPage extends DashboardPage {
 
     @Override
     protected void initComponents() {
-        JLabel judul = new JLabel("Ujian Saya");
+        // --- 3 Kartu Metrik Atas ---
+        JPanel statRow = new JPanel(new GridLayout(1, 3, 14, 0));
+        statRow.setOpaque(false);
+        statRow.add(UiUtil.statCard("Total Ujian", lblStatTotal, "Seluruh paket kuis & ujian", UiUtil.WARNA_NAVY));
+        statRow.add(UiUtil.statCard("Dipublikasikan", lblStatAktif, "Tersedia untuk mahasiswa", UiUtil.WARNA_EMERALD));
+        statRow.add(UiUtil.statCard("Draft / Selesai", lblStatDraft, "Perlu kelola soal atau ditutup", UiUtil.WARNA_PERINGATAN));
+
+        // --- Kartu Utama ---
+        JPanel mainCard = UiUtil.card(16, 18);
+
+        JPanel headerCard = new JPanel(new BorderLayout(0, 4));
+        headerCard.setOpaque(false);
+        headerCard.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+
+        JLabel judul = new JLabel("Daftar Ujian Saya");
         judul.setFont(judul.getFont().deriveFont(Font.BOLD, 16f));
+        judul.setForeground(UiUtil.WARNA_NAVY_GELAP);
 
-        JPanel aksi = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        aksi.add(tombol("Tambah", this::tambahUjian));
-        aksi.add(tombol("Ubah", () -> denganTerpilih(this::ubahUjian)));
-        aksi.add(tombol("Hapus", () -> denganTerpilih(this::hapusUjian)));
-        aksi.add(new JSeparator(SwingConstants.VERTICAL));
-        aksi.add(tombol("Kelola Soal", () -> denganTerpilih(this::kelolaSoal)));
-        aksi.add(tombol("Publikasikan", () -> denganTerpilih(this::publikasikanUjian)));
-        aksi.add(tombol("Tutup Ujian", () -> denganTerpilih(this::tutupUjian)));
-        aksi.add(tombol("Lihat Hasil", () -> denganTerpilih(this::lihatHasilUjian)));
-        aksi.add(new JSeparator(SwingConstants.VERTICAL));
-        aksi.add(tombol("Refresh", this::kelolaUjian));
+        JLabel petunjuk = new JLabel("Alur: Tambah ujian (Draft) → Kelola Soal → Publikasikan → Tutup Ujian → Lihat Hasil.");
+        petunjuk.setFont(petunjuk.getFont().deriveFont(12f));
+        petunjuk.setForeground(UiUtil.WARNA_MUTED);
 
-        JLabel petunjuk = new JLabel("Alur: Tambah ujian (Draft) -> Kelola Soal -> Publikasikan -> "
-                + "mahasiswa mengerjakan -> Tutup Ujian -> Lihat Hasil.");
+        JButton btnRefresh = UiUtil.secondaryButton("Refresh");
+        btnRefresh.addActionListener(e -> kelolaUjian());
 
-        JPanel atas = new JPanel(new BorderLayout(0, 4));
-        atas.add(judul, BorderLayout.NORTH);
-        atas.add(petunjuk, BorderLayout.SOUTH);
+        JPanel judulKiri = new JPanel(new BorderLayout(0, 2));
+        judulKiri.setOpaque(false);
+        judulKiri.add(judul, BorderLayout.NORTH);
+        judulKiri.add(petunjuk, BorderLayout.SOUTH);
 
-        contentPanel.add(atas, BorderLayout.NORTH);
-        contentPanel.add(new JScrollPane(tabel), BorderLayout.CENTER);
-        contentPanel.add(aksi, BorderLayout.SOUTH);
+        headerCard.add(judulKiri, BorderLayout.WEST);
+        headerCard.add(btnRefresh, BorderLayout.EAST);
+
+        JScrollPane scroll = new JScrollPane(tabel);
+        scroll.setBorder(BorderFactory.createLineBorder(UiUtil.WARNA_BORDER));
+        scroll.getViewport().setBackground(Color.WHITE);
+
+        JPanel aksi = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        aksi.setOpaque(false);
+        aksi.setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
+        aksi.add(tombol(UiUtil.navyButton("+ Tambah"), this::tambahUjian));
+        aksi.add(tombol(UiUtil.secondaryButton("Ubah"), () -> denganTerpilih(this::ubahUjian)));
+        aksi.add(tombol(UiUtil.secondaryButton("Kelola Soal"), () -> denganTerpilih(this::kelolaSoal)));
+        aksi.add(tombol(UiUtil.primaryButton("Publikasikan"), () -> denganTerpilih(this::publikasikanUjian)));
+        aksi.add(tombol(UiUtil.warningButton("Tutup Ujian"), () -> denganTerpilih(this::tutupUjian)));
+        aksi.add(tombol(UiUtil.navyButton("Lihat Hasil"), () -> denganTerpilih(this::lihatHasilUjian)));
+        aksi.add(tombol(UiUtil.dangerButton("Hapus"), () -> denganTerpilih(this::hapusUjian)));
+
+        mainCard.add(headerCard, BorderLayout.NORTH);
+        mainCard.add(scroll, BorderLayout.CENTER);
+        mainCard.add(aksi, BorderLayout.SOUTH);
+
+        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        wrapper.setOpaque(false);
+        wrapper.add(statRow, BorderLayout.NORTH);
+        wrapper.add(mainCard, BorderLayout.CENTER);
+        contentPanel.add(wrapper, BorderLayout.CENTER);
     }
 
-    private JButton tombol(String teks, Runnable aksi) {
-        JButton b = new JButton(teks);
+    private JButton tombol(JButton b, Runnable aksi) {
         b.addActionListener(e -> aksi.run());
         return b;
     }
@@ -113,15 +148,21 @@ public class DosenPage extends DashboardPage {
     // Ujian
     // ===================================================================
 
-    /** Memuat ulang daftar ujian milik dosen ini. */
     public void kelolaUjian() {
         try {
             daftar = quizService.getQuizByDosen(dosen);
             model.setRowCount(0);
+            long aktif = 0;
             for (Quiz q : daftar) {
+                if (q.getStatus() == StatusQuiz.PUBLISHED) {
+                    aktif++;
+                }
                 model.addRow(new Object[]{q.getJudul(), UiUtil.label(q.getStatus()), q.getDurasiMenit(),
                     UiUtil.format(q.getWaktuBuka()), UiUtil.format(q.getWaktuTutup()), q.getJumlahSoal()});
             }
+            lblStatTotal.setText(daftar.size() + " Ujian");
+            lblStatAktif.setText(aktif + " Aktif");
+            lblStatDraft.setText((daftar.size() - aktif) + " Lainnya");
         } catch (DataAccessException e) {
             UiUtil.error(this, e.getMessage());
         }
@@ -142,7 +183,8 @@ public class DosenPage extends DashboardPage {
     }
 
     private void formUjian(Quiz q, String judulDialog) {
-        JTextField txtJudul = new JTextField(q.getJudul() == null ? "" : q.getJudul(), 30);
+        JTextField txtJudul = UiUtil.textField(30);
+        txtJudul.setText(q.getJudul() == null ? "" : q.getJudul());
         JTextArea txtDeskripsi = new JTextArea(q.getDeskripsi() == null ? "" : q.getDeskripsi(), 4, 30);
         txtDeskripsi.setLineWrap(true);
         txtDeskripsi.setWrapStyleWord(true);
@@ -215,8 +257,8 @@ public class DosenPage extends DashboardPage {
         JDialog dlg = new JDialog(this, "Kelola Soal - " + quiz.getJudul(), true);
         DefaultTableModel m = UiUtil.tableModel("No", "Tipe", "Pertanyaan", "Bobot", "Kunci Jawaban");
         JTable t = UiUtil.table(m);
-        t.getColumnModel().getColumn(0).setMaxWidth(40);
-        t.getColumnModel().getColumn(3).setMaxWidth(60);
+        t.getColumnModel().getColumn(0).setMaxWidth(50);
+        t.getColumnModel().getColumn(3).setMaxWidth(70);
         List<Question> soal = new ArrayList<>();
 
         Runnable muat = () -> {
@@ -236,20 +278,20 @@ public class DosenPage extends DashboardPage {
         };
 
         boolean bisaUbah = quiz.getStatus() == StatusQuiz.DRAFT;
-        JButton btnTambah = new JButton("Tambah Soal");
+        JButton btnTambah = UiUtil.primaryButton("+ Tambah Soal");
         btnTambah.addActionListener(e -> {
             if (formSoal(dlg, quiz, null)) {
                 muat.run();
             }
         });
-        JButton btnUbah = new JButton("Ubah");
+        JButton btnUbah = UiUtil.navyButton("Ubah");
         btnUbah.addActionListener(e -> {
             int row = t.getSelectedRow();
             if (row >= 0 && formSoal(dlg, quiz, soal.get(row))) {
                 muat.run();
             }
         });
-        JButton btnHapus = new JButton("Hapus");
+        JButton btnHapus = UiUtil.dangerButton("Hapus");
         btnHapus.addActionListener(e -> {
             int row = t.getSelectedRow();
             if (row >= 0 && UiUtil.konfirmasi(dlg, "Hapus soal nomor " + (row + 1) + "?")) {
@@ -261,28 +303,31 @@ public class DosenPage extends DashboardPage {
                 muat.run();
             }
         });
-        JButton btnTutup = new JButton("Tutup");
+        JButton btnTutup = UiUtil.secondaryButton("Tutup");
         btnTutup.addActionListener(e -> dlg.dispose());
         btnTambah.setEnabled(bisaUbah);
         btnUbah.setEnabled(bisaUbah);
         btnHapus.setEnabled(bisaUbah);
 
-        JPanel aksi = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel aksi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        aksi.setOpaque(false);
         aksi.add(btnTambah);
         aksi.add(btnUbah);
         aksi.add(btnHapus);
         aksi.add(btnTutup);
 
-        JPanel isi = new JPanel(new BorderLayout(0, 8));
+        JPanel isi = new JPanel(new BorderLayout(0, 10));
+        isi.setBackground(UiUtil.WARNA_BG);
         if (!bisaUbah) {
             JLabel info = new JLabel("Ujian sudah dipublikasikan/ditutup, soal hanya bisa dilihat.");
             info.setForeground(UiUtil.WARNA_BAHAYA);
+            info.setFont(info.getFont().deriveFont(Font.BOLD));
             isi.add(info, BorderLayout.NORTH);
         }
         isi.add(new JScrollPane(t), BorderLayout.CENTER);
         isi.add(aksi, BorderLayout.SOUTH);
-        dlg.setContentPane(UiUtil.padding(isi, 10));
-        dlg.setSize(850, 480);
+        dlg.setContentPane(UiUtil.padding(isi, 14));
+        dlg.setSize(880, 500);
         dlg.setLocationRelativeTo(this);
         muat.run();
         dlg.setVisible(true);
@@ -298,18 +343,17 @@ public class DosenPage extends DashboardPage {
         JSpinner spBobot = new JSpinner(new SpinnerNumberModel(1, 1, 100, 1));
         JCheckBox cbAcak = new JCheckBox("Acak urutan pilihan untuk tiap mahasiswa");
 
-        // Panel opsi pilihan ganda
         JTextField[] txtOpsi = new JTextField[PilihanGanda.MAKS_OPSI];
         JRadioButton[] rbKunci = new JRadioButton[PilihanGanda.MAKS_OPSI];
         ButtonGroup grupPG = new ButtonGroup();
         JPanel panelPG = new JPanel(new GridBagLayout());
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(2, 2, 2, 2);
+        c.insets = new Insets(3, 3, 3, 3);
         c.fill = GridBagConstraints.HORIZONTAL;
         for (int i = 0; i < txtOpsi.length; i++) {
             rbKunci[i] = new JRadioButton(String.valueOf((char) ('A' + i)));
             grupPG.add(rbKunci[i]);
-            txtOpsi[i] = new JTextField(35);
+            txtOpsi[i] = UiUtil.textField(35);
             c.gridy = i;
             c.gridx = 0;
             c.weightx = 0;
@@ -325,7 +369,6 @@ public class DosenPage extends DashboardPage {
                 + "(minimal " + PilihanGanda.MIN_OPSI + ")."), c);
         rbKunci[0].setSelected(true);
 
-        // Panel opsi benar/salah
         JRadioButton rbBenar = new JRadioButton("Pernyataan di atas BENAR", true);
         JRadioButton rbSalah = new JRadioButton("Pernyataan di atas SALAH");
         ButtonGroup grupBS = new ButtonGroup();
@@ -350,7 +393,6 @@ public class DosenPage extends DashboardPage {
             cbAcak.setEnabled(tipe == TipeSoal.PILIHAN_GANDA);
         });
 
-        // Isi data lama saat mengubah soal
         if (existing != null) {
             cbTipe.setSelectedItem(existing.getTipe());
             cbTipe.setEnabled(false);
@@ -448,18 +490,21 @@ public class DosenPage extends DashboardPage {
         }
 
         JDialog dlg = new JDialog(this, "Hasil Ujian - " + quiz.getJudul(), true);
-        JPanel isi = new JPanel(new BorderLayout(0, 8));
+        JPanel isi = new JPanel(new BorderLayout(0, 10));
+        isi.setBackground(UiUtil.WARNA_BG);
         JLabel lbl = new JLabel(ringkasan);
-        lbl.setFont(lbl.getFont().deriveFont(Font.BOLD));
+        lbl.setFont(lbl.getFont().deriveFont(Font.BOLD, 13f));
+        lbl.setForeground(UiUtil.WARNA_NAVY);
         isi.add(lbl, BorderLayout.NORTH);
         isi.add(new JScrollPane(UiUtil.table(m)), BorderLayout.CENTER);
-        JButton btnTutup = new JButton("Tutup");
+        JButton btnTutup = UiUtil.secondaryButton("Tutup");
         btnTutup.addActionListener(e -> dlg.dispose());
         JPanel bawah = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        bawah.setOpaque(false);
         bawah.add(btnTutup);
         isi.add(bawah, BorderLayout.SOUTH);
-        dlg.setContentPane(UiUtil.padding(isi, 10));
-        dlg.setSize(850, 450);
+        dlg.setContentPane(UiUtil.padding(isi, 14));
+        dlg.setSize(880, 460);
         dlg.setLocationRelativeTo(this);
         dlg.setVisible(true);
     }

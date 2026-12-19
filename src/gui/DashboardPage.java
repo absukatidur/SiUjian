@@ -1,6 +1,10 @@
 package gui;
 
+import dao.DatabaseConnection;
+import exception.DataAccessException;
+import exception.ValidasiException;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.WindowAdapter;
@@ -11,14 +15,11 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
-import dao.DatabaseConnection;
-import exception.DataAccessException;
-import exception.ValidasiException;
 import model.User;
 import service.AuthService;
 
 /**
- * Kerangka halaman setelah login: header, tombol ubah password dan logout.
+ * Kerangka halaman setelah login dengan tema Navy & Emerald (Option D).
  * Isi halaman dibuat oleh subclass di initComponents().
  */
 public abstract class DashboardPage extends JFrame {
@@ -28,32 +29,59 @@ public abstract class DashboardPage extends JFrame {
     protected final JPanel contentPanel = new JPanel(new BorderLayout());
 
     protected DashboardPage(User user, AuthService authService) {
-        super("SiUjian - " + user.getRole().getLabel());
+        super("SiUjian — " + user.getRole().getLabel());
         this.currentUser = user;
         this.authService = authService;
 
-        JLabel lblUser = new JLabel("SiUjian  |  " + user.getNama() + "  (" + user.getRole().getLabel() + ")");
-        lblUser.setFont(lblUser.getFont().deriveFont(Font.BOLD, 14f));
-        lblUser.setForeground(java.awt.Color.WHITE);
+        // Kiri Header: Brand + Badge Peran + Nama User
+        JPanel kiriHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        kiriHeader.setOpaque(false);
 
-        JButton btnPassword = new JButton("Ubah Password");
+        JLabel lblApp = new JLabel("SiUjian");
+        lblApp.setFont(lblApp.getFont().deriveFont(Font.BOLD, 17f));
+        lblApp.setForeground(Color.WHITE);
+
+        JLabel lblSep = new JLabel("|");
+        lblSep.setForeground(new Color(148, 163, 184));
+
+        JLabel lblUser = new JLabel(user.getNama());
+        lblUser.setFont(lblUser.getFont().deriveFont(Font.BOLD, 13.5f));
+        lblUser.setForeground(new Color(226, 232, 240));
+
+        JLabel badgeRole = UiUtil.badge(user.getRole().getLabel(),
+                UiUtil.WARNA_EMERALD_GELAP, Color.WHITE);
+
+        kiriHeader.add(lblApp);
+        kiriHeader.add(lblSep);
+        kiriHeader.add(lblUser);
+        kiriHeader.add(badgeRole);
+
+        // Kanan Header: Tombol Ubah Password & Logout
+        JButton btnPassword = UiUtil.styledButton("Ubah Password",
+                new Color(30, 64, 175), Color.WHITE, new Color(59, 130, 246));
         btnPassword.addActionListener(e -> ubahPassword());
-        JButton btnLogout = new JButton("Logout");
+
+        JButton btnLogout = UiUtil.dangerButton("Logout");
         btnLogout.addActionListener(e -> logout());
 
-        JPanel kanan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        kanan.setOpaque(false);
-        kanan.add(btnPassword);
-        kanan.add(btnLogout);
+        JPanel kananHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        kananHeader.setOpaque(false);
+        kananHeader.add(btnPassword);
+        kananHeader.add(btnLogout);
 
         JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(UiUtil.WARNA_UTAMA);
-        header.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
-        header.add(lblUser, BorderLayout.WEST);
-        header.add(kanan, BorderLayout.EAST);
+        header.setBackground(UiUtil.WARNA_NAVY);
+        header.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 3, 0, UiUtil.WARNA_EMERALD),
+                BorderFactory.createEmptyBorder(12, 20, 12, 20)));
+        header.add(kiriHeader, BorderLayout.WEST);
+        header.add(kananHeader, BorderLayout.EAST);
 
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        contentPanel.setBackground(UiUtil.WARNA_BG);
+        contentPanel.setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
+
         getContentPane().setLayout(new BorderLayout());
+        getContentPane().setBackground(UiUtil.WARNA_BG);
         getContentPane().add(header, BorderLayout.NORTH);
         getContentPane().add(contentPanel, BorderLayout.CENTER);
 
@@ -67,10 +95,8 @@ public abstract class DashboardPage extends JFrame {
                 }
             }
         });
-        setSize(1050, 650);
+        setSize(1120, 700);
         setLocationRelativeTo(null);
-        // initComponents() dipanggil di akhir constructor subclass,
-        // karena field milik subclass belum terisi saat constructor ini berjalan.
     }
 
     /** Membangun isi halaman (diisi oleh tiap subclass). */
