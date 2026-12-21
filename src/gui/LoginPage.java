@@ -1,6 +1,5 @@
 package gui;
 
-import dao.DatabaseConnection;
 import exception.DataAccessException;
 import exception.LoginGagalException;
 import java.awt.BasicStroke;
@@ -26,7 +25,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
-import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import model.Admin;
 import model.Dosen;
@@ -58,7 +56,10 @@ public class LoginPage extends JFrame {
         setLocationRelativeTo(null);
     }
 
-    /** Panel Kiri: Identitas SiUjian, Hero Title, & Kartu Status Sesi (Nuansa Mint-Emerald). */
+    /**
+     * Panel Kiri: Identitas SiUjian, Hero Title, & Kartu Status Sesi (Nuansa
+     * Mint-Emerald).
+     */
     private JPanel buatPanelKiri() {
         JPanel kiri = new JPanel(new BorderLayout(0, 20));
         kiri.setBackground(UiUtil.WARNA_MINT_BG);
@@ -66,7 +67,7 @@ public class LoginPage extends JFrame {
                 BorderFactory.createMatteBorder(0, 0, 0, 1, UiUtil.WARNA_MINT_BORDER),
                 BorderFactory.createEmptyBorder(34, 42, 28, 42)));
 
-        // --- Top Bar Logo + Pill Versi ---
+        // --- Top Bar Logo ---
         JPanel topBar = new JPanel(new BorderLayout());
         topBar.setOpaque(false);
 
@@ -87,13 +88,7 @@ public class LoginPage extends JFrame {
         brandText.add(lblSubBrand);
         brandBox.add(brandText);
 
-        JLabel pillVersi = UiUtil.badge("JAVA CBT v2.0", new Color(209, 250, 229), UiUtil.WARNA_EMERALD_GELAP);
-        JPanel pillWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 6));
-        pillWrap.setOpaque(false);
-        pillWrap.add(pillVersi);
-
         topBar.add(brandBox, BorderLayout.WEST);
-        topBar.add(pillWrap, BorderLayout.EAST);
 
         // --- Hero + Kartu Status Sesi ---
         JPanel centerBox = new JPanel();
@@ -127,11 +122,7 @@ public class LoginPage extends JFrame {
         JLabel lblKendala = new JLabel("Kendala akun? Hubungi Dosen Pengampu atau Admin.");
         lblKendala.setFont(lblKendala.getFont().deriveFont(11.5f));
         lblKendala.setForeground(UiUtil.WARNA_MUTED);
-        JLabel lblExt = new JLabel("JDBC MySQL");
-        lblExt.setFont(lblExt.getFont().deriveFont(Font.BOLD, 11.5f));
-        lblExt.setForeground(UiUtil.WARNA_EMERALD_GELAP);
         footer.add(lblKendala, BorderLayout.WEST);
-        footer.add(lblExt, BorderLayout.EAST);
 
         kiri.add(topBar, BorderLayout.NORTH);
         kiri.add(centerBox, BorderLayout.CENTER);
@@ -178,8 +169,8 @@ public class LoginPage extends JFrame {
         row1.add(sesiCol, BorderLayout.WEST);
         row1.add(badgeWrap, BorderLayout.EAST);
 
-        // Baris 2: Node & Waktu Server
-        JPanel row2 = new JPanel(new GridLayout(1, 2, 12, 0));
+        // Baris 2: Waktu Sistem
+        JPanel row2 = new JPanel(new GridLayout(1, 1));
         row2.setOpaque(false);
         row2.setAlignmentX(LEFT_ALIGNMENT);
         row2.setBorder(BorderFactory.createCompoundBorder(
@@ -187,7 +178,6 @@ public class LoginPage extends JFrame {
                 BorderFactory.createEmptyBorder(10, 0, 10, 0)));
 
         String jamSekarang = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) + " WITA";
-        row2.add(buatKolomMeta("Node Server", "CBT-LOCAL-01"));
         row2.add(buatKolomMeta("Waktu Sistem", jamSekarang));
 
         // Baris 3: 3 Poin Aturan
@@ -237,10 +227,10 @@ public class LoginPage extends JFrame {
         JPanel formCard = new JPanel();
         formCard.setLayout(new BoxLayout(formCard, BoxLayout.Y_AXIS));
         formCard.setBackground(Color.WHITE);
-        formCard.setPreferredSize(new Dimension(410, 445));
+        formCard.setPreferredSize(new Dimension(410, 380));
         formCard.setBorder(BorderFactory.createCompoundBorder(
                 new UiUtil.RoundedLineBorder(UiUtil.WARNA_BORDER, 1, 16),
-                BorderFactory.createEmptyBorder(30, 32, 26, 32)));
+                BorderFactory.createEmptyBorder(30, 32, 30, 32)));
 
         JLabel lblMasuk = new JLabel("Masuk ke Sesi Ujian");
         lblMasuk.setFont(lblMasuk.getFont().deriveFont(Font.BOLD, 22f));
@@ -306,28 +296,6 @@ public class LoginPage extends JFrame {
         btnLogin.addActionListener(e -> prosesLogin());
         getRootPane().setDefaultButton(btnLogin);
 
-        // Footer Kartu Login (Cek Koneksi DB)
-        JSeparator sep = new JSeparator();
-        sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        sep.setForeground(UiUtil.WARNA_BORDER);
-
-        JPanel rowBottom = new JPanel(new BorderLayout());
-        rowBottom.setOpaque(false);
-        rowBottom.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        rowBottom.setAlignmentX(LEFT_ALIGNMENT);
-
-        JLabel lblCekInfo = new JLabel("Pastikan layanan MySQL aktif");
-        lblCekInfo.setFont(lblCekInfo.getFont().deriveFont(11.5f));
-        lblCekInfo.setForeground(UiUtil.WARNA_MUTED);
-
-        JButton btnCekDb = UiUtil.secondaryButton("Cek Koneksi");
-        btnCekDb.setFont(btnCekDb.getFont().deriveFont(Font.BOLD, 11.5f));
-        btnCekDb.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 12));
-        btnCekDb.addActionListener(e -> cekKoneksiDatabase());
-
-        rowBottom.add(lblCekInfo, BorderLayout.WEST);
-        rowBottom.add(btnCekDb, BorderLayout.EAST);
-
         formCard.add(lblMasuk);
         formCard.add(Box.createVerticalStrut(4));
         formCard.add(lblSub);
@@ -343,10 +311,6 @@ public class LoginPage extends JFrame {
         formCard.add(txtPassword);
         formCard.add(Box.createVerticalStrut(22));
         formCard.add(btnLogin);
-        formCard.add(Box.createVerticalStrut(20));
-        formCard.add(sep);
-        formCard.add(Box.createVerticalStrut(14));
-        formCard.add(rowBottom);
 
         kanan.add(formCard, new GridBagConstraints());
         return kanan;
@@ -364,8 +328,8 @@ public class LoginPage extends JFrame {
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
                 g2.setColor(Color.WHITE);
                 g2.setStroke(new BasicStroke(2f));
-                int[] xPts = {21, 33, 21, 9};
-                int[] yPts = {12, 18, 24, 18};
+                int[] xPts = { 21, 33, 21, 9 };
+                int[] yPts = { 12, 18, 24, 18 };
                 g2.drawPolygon(xPts, yPts, 4);
                 g2.drawLine(14, 21, 14, 27);
                 g2.drawLine(28, 21, 28, 27);
@@ -376,15 +340,6 @@ public class LoginPage extends JFrame {
         ikon.setOpaque(false);
         ikon.setPreferredSize(new Dimension(42, 42));
         return ikon;
-    }
-
-    private void cekKoneksiDatabase() {
-        try {
-            DatabaseConnection.getInstance().getConnection();
-            UiUtil.info(this, "Koneksi ke database MySQL SiUjian berhasil terhubung.");
-        } catch (DataAccessException e) {
-            UiUtil.error(this, "Gagal terhubung ke database:\n" + e.getMessage());
-        }
     }
 
     public void tampilkanLogin() {
